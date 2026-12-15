@@ -1,5 +1,39 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-15T11:17:23.199Z",
-  "items": []
+  "updatedAt": "2026-12-15T11:39:13.329Z",
+  "items": [
+    {
+      "id": "97803ce8-8177-438e-b1dc-83883359ceb8",
+      "map": "Mirage",
+      "side": "CT",
+      "utility": "A点回防烟",
+      "throwName": "警家丢法",
+      "image": "assets/images/uploads/cd48429f-6812-41a7-807f-32862009fd01.jpg",
+      "text": "CT 回防测试：方形图片，用于验证 CT 盾牌图标与 16:9 画框。",
+      "createdAt": "2026-12-15T11:39:13.314Z",
+      "updatedAt": "2026-12-15T11:39:13.314Z"
+    },
+    {
+      "id": "2d593c64-5c21-4c9d-bcd3-cbac5a3d9f11",
+      "map": "Mirage",
+      "side": "T",
+      "utility": "A点警家烟",
+      "throwName": "高图与长文（500×1200）",
+      "image": "assets/images/uploads/00d96f55-1141-439c-a662-4e7bf9834ad3.png",
+      "text": "第一段：验证线上新版单列排版：文字补充在上、图片示意在下，图片框固定 16:9。\n特殊字符：& < > \" '，HTML 字面量 <script>alert('live-iter3')</script> 与 <b>加粗标签</b>。\nEmoji：🔥🧪；日本語のテスト；한국어 테스트。\n\n第二段：长 URL 与长 token：\nhttps://example.com/csutility/live-iter3/very/long/path/segment?alpha=1234567890&beta=abcdefghijklmnopqrstuvwxyz\nABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ\n\n第三段：结尾标记 LIVE-ITER3-END。",
+      "createdAt": "2026-12-15T11:39:13.324Z",
+      "updatedAt": "2026-12-15T11:39:13.324Z"
+    },
+    {
+      "id": "240b41b5-0f31-4483-94c5-d2920dfbceb7",
+      "map": "Mirage",
+      "side": "T",
+      "utility": "A点警家烟",
+      "throwName": "宽图测试（1600×500）",
+      "image": "assets/images/uploads/1f88f5e8-8ee9-4b49-823f-f2e99262c61a.png",
+      "text": "短文本：同一道具的第二种丢法，使用宽图；切换文件时文字与图片同步更新。",
+      "createdAt": "2026-12-15T11:39:13.329Z",
+      "updatedAt": "2026-12-15T11:39:13.329Z"
+    }
+  ]
 }
