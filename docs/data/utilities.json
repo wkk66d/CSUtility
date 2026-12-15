@@ -1,39 +1,5 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-15T11:16:31.011Z",
-  "items": [
-    {
-      "id": "e3020026-7b67-4b80-9bcd-d4119fd37f89",
-      "map": "Mirage",
-      "side": "CT",
-      "utility": "回防测试",
-      "throwName": "警家丢法",
-      "image": "assets/images/uploads/990f97d7-4e30-42ba-92cb-999d63a1a09e.jpg",
-      "text": "CT 回防测试：方形图片。",
-      "createdAt": "2026-12-15T11:16:31.011Z",
-      "updatedAt": "2026-12-15T11:16:31.011Z"
-    },
-    {
-      "id": "a0245e5a-ffb5-4a0a-b40b-35c345c5121a",
-      "map": "Mirage",
-      "side": "T",
-      "utility": "树形导航测试",
-      "throwName": "高图与长文（500×1200）",
-      "image": "assets/images/uploads/2c4b68c3-2ee5-417b-88c2-cfeb552eea6d.png",
-      "text": "第一段：这是一条用于验证线上文件夹树、任意文字与图片显示的生命周期测试记录。\n特殊字符：& < > \" ' 与字面量 <script>alert('live-tree-xss')</script>、<b>加粗标签</b>。\nEmoji 与多语言：🔥🧪 日本語のテスト 한국어 테스트。\n\n第二段：长 URL 与长 token：\nhttps://example.com/csutility/live-tree/very/long/path/segment?alpha=1234567890&beta=abcdefghijklmnopqrstuvwxyz\nABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ\n\n第三段：结尾标记 LIVE-TREE-ARBITRARY-END。",
-      "createdAt": "2026-12-15T11:16:30.995Z",
-      "updatedAt": "2026-12-15T11:16:30.995Z"
-    },
-    {
-      "id": "fc6b7013-e6ba-49fd-889e-262a1586c9f4",
-      "map": "Mirage",
-      "side": "T",
-      "utility": "树形导航测试",
-      "throwName": "宽图测试（1600×500）",
-      "image": "assets/images/uploads/ddf4fbeb-dda9-451d-82a2-4def12dc8e4a.png",
-      "text": "短文本：同一道具的第二种丢法，使用宽图。",
-      "createdAt": "2026-12-15T11:16:31.006Z",
-      "updatedAt": "2026-12-15T11:16:31.006Z"
-    }
-  ]
+  "updatedAt": "2026-12-15T11:17:23.199Z",
+  "items": []
 }
