@@ -1,0 +1,226 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-15T10:30:00.000Z",
+  "items": [
+    {
+      "id": "mirage-ct-a-retake-ct",
+      "map": "Mirage",
+      "side": "CT",
+      "utility": "A点回防烟",
+      "throwName": "警家丢法",
+      "image": "assets/images/fixtures/wide-1600x500.png",
+      "text": "站位：警家出生点出口右侧。\n瞄准：A 点包点上方屋檐。\n落点：烟雾封住 A 斜坡进入 A 点的通道。",
+      "createdAt": "2026-12-15T10:30:00.000Z",
+      "updatedAt": "2026-12-15T10:30:00.000Z"
+    },
+    {
+      "id": "mirage-t-a-ct-a-ramp",
+      "map": "Mirage",
+      "side": "T",
+      "utility": "A点警家烟",
+      "throwName": "A斜坡丢法",
+      "image": "assets/images/fixtures/square-900x900.jpg",
+      "text": "站位：A 斜坡木箱后，贴近左侧墙角。\n瞄准：警家出口上方的屋檐。\n落点：烟雾封住警家到 A 点的回防路线。",
+      "createdAt": "2026-12-15T10:30:00.000Z",
+      "updatedAt": "2026-12-15T10:30:00.000Z"
+    },
+    {
+      "id": "mirage-t-a-ct-a-palace",
+      "map": "Mirage",
+      "side": "T",
+      "utility": "A点警家烟",
+      "throwName": "A宫殿丢法",
+      "image": "assets/images/fixtures/tall-500x1200.png",
+      "text": "站位：A 宫殿出口内侧。\n瞄准：警家方向屋檐的转角。\n落点：烟雾封住警家到 A 点的回防路线。",
+      "createdAt": "2026-12-15T10:30:00.000Z",
+      "updatedAt": "2026-12-15T10:30:00.000Z"
+    },
+    {
+      "id": "mirage-t-window-t-spawn",
+      "map": "Mirage",
+      "side": "T",
+      "utility": "中路窗口烟",
+      "throwName": "T家丢法",
+      "image": "assets/images/fixtures/transparent-900x600.png",
+      "text": "站位：T 家出生点靠左的箱子旁。\n瞄准：中路窗口上方的屋檐。\n落点：烟雾封住窗口对中路的视野。",
+      "createdAt": "2026-12-15T10:30:00.000Z",
+      "updatedAt": "2026-12-15T10:30:00.000Z"
+    },
+    {
+      "id": "inferno-ct-a-retake-ct",
+      "map": "Inferno",
+      "side": "CT",
+      "utility": "A点回防烟",
+      "throwName": "警家丢法",
+      "image": "assets/images/fixtures/webp-900x600.webp",
+      "text": "站位：警家出生点出口。\n瞄准：A 点墓地旁的高墙。\n落点：烟雾封住 A 二楼进入 A 点的通道。",
+      "createdAt": "2026-12-15T10:30:00.000Z",
+      "updatedAt": "2026-12-15T10:30:00.000Z"
+    },
+    {
+      "id": "inferno-t-b-banana-banana",
+      "map": "Inferno",
+      "side": "T",
+      "utility": "B点香蕉烟",
+      "throwName": "香蕉道丢法",
+      "image": "assets/images/fixtures/gif-900x600.gif",
+      "text": "站位：香蕉道入口的木箱旁。\n瞄准：香蕉道中段上方的屋檐。\n落点：烟雾封住香蕉道中段，挡住警家方向的视野。",
+      "createdAt": "2026-12-15T10:30:00.000Z",
+      "updatedAt": "2026-12-15T10:30:00.000Z"
+    },
+    {
+      "id": "inferno-t-b-banana-apartments",
+      "map": "Inferno",
+      "side": "T",
+      "utility": "B点香蕉烟",
+      "throwName": "B二楼丢法",
+      "image": "assets/images/fixtures/large-3000x2000.png",
+      "text": "站位：B 二楼出口内侧。\n瞄准：香蕉道尽头上方的屋檐。\n落点：烟雾封住香蕉道尽头，隔断警家方向的回防视野。",
+      "createdAt": "2026-12-15T10:30:00.000Z",
+      "updatedAt": "2026-12-15T10:30:00.000Z"
+    },
+    {
+      "id": "dust2-t-a-cross-long",
+      "map": "Dust2",
+      "side": "T",
+      "utility": "A点过点烟",
+      "throwName": "A大丢法",
+      "image": "assets/images/fixtures/card-a-orange-1200x800.png",
+      "text": "站位：A 大拐角外侧，贴近墙面。\n瞄准：A 点包点前上方的屋檐。\n落点：烟雾封住 A 点过点路线，掩护 A 大推进。",
+      "createdAt": "2026-12-15T10:30:00.000Z",
+      "updatedAt": "2026-12-15T10:30:00.000Z"
+    },
+    {
+      "id": "dust2-t-a-cross-short",
+      "map": "Dust2",
+      "side": "T",
+      "utility": "A点过点烟",
+      "throwName": "A小丢法",
+      "image": "assets/images/fixtures/card-b-blue-1200x800.png",
+      "text": "站位：A 小楼梯口下方。\n瞄准：A 点包点前上方的屋檐。\n落点：烟雾封住 A 点过点路线，掩护 A 小推进。",
+      "createdAt": "2026-12-15T10:30:00.000Z",
+      "updatedAt": "2026-12-15T10:30:00.000Z"
+    },
+    {
+      "id": "dust2-t-a-cross-very-long-throw-name",
+      "map": "Dust2",
+      "side": "T",
+      "utility": "A点过点烟",
+      "throwName": "A大丢法（超长丢法名称：从 A 大拐角贴墙跳投并微调准星，用于测试侧边栏与详情页标题换行）",
+      "image": "assets/images/fixtures/card-c-sage-1200x800.png",
+      "text": "站位：A 大拐角贴墙，靠近木箱。\n瞄准：A 点包点前上方的屋檐。\n落点：烟雾封住 A 点的过点路线。",
+      "createdAt": "2026-12-15T10:30:00.000Z",
+      "updatedAt": "2026-12-15T10:30:00.000Z"
+    },
+    {
+      "id": "dust2-t-xbox-t-spawn",
+      "map": "Dust2",
+      "side": "T",
+      "utility": "中路Xbox烟",
+      "throwName": "T家丢法",
+      "image": "assets/images/fixtures/card-d-sand-1200x800.png",
+      "text": "站位：T 家出生点靠左的墙角。\n瞄准：中路 Xbox 箱子上方。\n落点：烟雾盖住 Xbox，挡住警家对中路的视野。",
+      "createdAt": "2026-12-15T10:30:00.000Z",
+      "updatedAt": "2026-12-15T10:30:00.000Z"
+    },
+    {
+      "id": "dust2-t-b-cross-b-tunnels",
+      "map": "Dust2",
+      "side": "T",
+      "utility": "B点过点烟",
+      "throwName": "B洞丢法",
+      "image": "assets/images/fixtures/card-a-orange-1200x800.png",
+      "text": "站位：B 洞出口内侧。\n瞄准：B 点包点上方。\n落点：烟雾封住 B 点过点路线，掩护从 B 洞推进。",
+      "createdAt": "2026-12-15T10:30:00.000Z",
+      "updatedAt": "2026-12-15T10:30:00.000Z"
+    },
+    {
+      "id": "dust2-t-b-ct-b-tunnels",
+      "map": "Dust2",
+      "side": "T",
+      "utility": "B点警家烟",
+      "throwName": "B洞丢法",
+      "image": "assets/images/fixtures/card-b-blue-1200x800.png",
+      "text": "站位：B 洞出口内侧，贴近墙边。\n瞄准：警家方向 B 门上方。\n落点：烟雾封住警家回防 B 点的通道。",
+      "createdAt": "2026-12-15T10:30:00.000Z",
+      "updatedAt": "2026-12-15T10:30:00.000Z"
+    },
+    {
+      "id": "nuke-ct-a-retake-missing-image",
+      "map": "Nuke",
+      "side": "CT",
+      "utility": "A点回防烟",
+      "throwName": "警家丢法",
+      "image": "assets/images/fixtures/missing.png",
+      "text": "站位：警家出生点出口右侧。\n瞄准：A 点包点上方屋檐。\n落点：烟雾封住 A 斜坡进入 A 点的通道。\n\n说明：本条目图片路径故意指向不存在的文件 assets/images/fixtures/missing.png，用于测试缺图回退；页面不应出现破图标或报错。",
+      "createdAt": "2026-12-15T10:30:00.000Z",
+      "updatedAt": "2026-12-15T10:30:00.000Z"
+    },
+    {
+      "id": "nuke-ct-b-retake-ct",
+      "map": "Nuke",
+      "side": "CT",
+      "utility": "B点回防烟",
+      "throwName": "警家丢法",
+      "image": "assets/images/fixtures/card-c-sage-1200x800.png",
+      "text": "站位：警家出生点通道口。\n瞄准：B 点包点上方。\n落点：烟雾封住 B 点入口，掩护回防。",
+      "createdAt": "2026-12-15T10:30:00.000Z",
+      "updatedAt": "2026-12-15T10:30:00.000Z"
+    },
+    {
+      "id": "ancient-ct-a-retake-long-text",
+      "map": "Ancient",
+      "side": "CT",
+      "utility": "A点回防烟（长文本测试）",
+      "throwName": "警家丢法",
+      "image": "assets/images/fixtures/wide-1600x500.png",
+      "text": "第一段：这是一条用于验证任意文字展示的长文本测试条目。它同时包含中文、English words、日本語のテキスト、emoji 🔥🧪，以及特殊字符 & < > \" '，用来确认前端不会显示错误、不会截断、也不会撑破布局。\n\n第二段（上面留有一个空行）：HTML 注入尝试必须作为普通文字原样显示，而不是被浏览器执行：<script>alert('xss')</script>。同理，<b>加粗标签</b>、<img src=x onerror=alert(1)> 与 &amp; 也应当以字面形式出现。\n\n第三段：长英文段落 — The quick brown fox jumps over the lazy dog, and this deliberately long English sentence keeps going across several lines so that paragraph wrapping, line height and text selection can be verified in the detail panel without horizontal overflow or clipping at any viewport width.\n\n第四段：长 URL 与不可断开的 token 测试：https://example.com/csutility/fixtures/very/long/path/with/many/segments/?alpha=1234567890&beta=abcdefghijklmnopqrstuvwxyz&gamma=fixture-test-token-ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\n超长连续 token（无空格、无标点）：ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789\n\n第五段：日本語のテスト：これは任意の文字が正しく表示されるかを確認するための長いテキストです。改行、空白、句読点、括弧（例：『テスト』）、中黒・半角カナ、絵文字 🧪 が崩れないことを確認します。\n\n第六段：结尾标记 END-OF-LONG-TEXT-FIXTURE。如果你能在详情面板中完整读到这一行，并且页面没有横向滚动条，说明长文本展示通过。补充验证点：滚动、换行、复制与选中文本都应正常，长段落不会推挤图片列或侧边栏。",
+      "createdAt": "2026-12-15T10:30:00.000Z",
+      "updatedAt": "2026-12-15T10:30:00.000Z"
+    },
+    {
+      "id": "ancient-t-short-text",
+      "map": "Ancient",
+      "side": "T",
+      "utility": "短文本测试",
+      "throwName": "一行丢法",
+      "image": "assets/images/fixtures/card-d-sand-1200x800.png",
+      "text": "很短的一行文本：没有换行，也没有第二段。",
+      "createdAt": "2026-12-15T10:30:00.000Z",
+      "updatedAt": "2026-12-15T10:30:00.000Z"
+    },
+    {
+      "id": "unicode-ct-special-chars",
+      "map": "極限測試場・カスタムマップ「自訂」🌍",
+      "side": "CT",
+      "utility": "特殊字符 & < > \" ' 道具名",
+      "throwName": "含 HTML <b>标签</b> 与 emoji 🔥🧪 的丢法",
+      "image": "assets/images/fixtures/card-a-orange-1200x800.png",
+      "text": "站位：警家 & 出生点 < > \" '。\n瞄准：<b>屋檐</b> 与 <script>alert('name-xss')</script> 都应作为普通文字显示。\n落点：emoji 🔥🧪、CJK 与日本語テスト都正常显示。",
+      "createdAt": "2026-12-15T10:30:00.000Z",
+      "updatedAt": "2026-12-15T10:30:00.000Z"
+    },
+    {
+      "id": "unicode-t-whitespace-tabs",
+      "map": "極限測試場・カスタムマップ「自訂」🌍",
+      "side": "T",
+      "utility": "空白与制表符测试",
+      "throwName": "前导空格与 Tab",
+      "image": "assets/images/fixtures/card-b-blue-1200x800.png",
+      "text": "  首行前有两个空格，行尾有空格。  \n\t第二行以制表符开头，中间\t夹着制表符，行尾有空格。 \n\n  空行之后的段落：前后都保留空格与制表符。\t\t",
+      "createdAt": "2026-12-15T10:30:00.000Z",
+      "updatedAt": "2026-12-15T10:30:00.000Z"
+    },
+    {
+      "id": "long-map-ct-long-names",
+      "map": "长名字地图 Long Map Name — 用来测试侧边栏与标题换行的超长地图名称（含 English Words and Spaces）",
+      "side": "CT",
+      "utility": "A点回防烟（超长中文道具名称：用于测试侧边栏与详情页标题的自动换行）A Site Retake Smoke With An Extremely Long English Utility Name (Wrapping Stress Test)",
+      "throwName": "警家丢法（超长中文丢法名称：从警家出生点贴墙站位并跳投，用于测试侧边栏和详情页标题换行）Very Long Throw Name From CT Spawn Corner (Jump-Throw Lineup Test)",
+      "image": "assets/images/fixtures/card-c-sage-1200x800.png",
+      "text": "站位：警家出生点出口右侧，贴近墙边。\n瞄准：A 点包点上方屋檐。\n落点：烟雾封住 A 斜坡进入 A 点的通道。",
+      "createdAt": "2026-12-15T10:30:00.000Z",
+      "updatedAt": "2026-12-15T10:30:00.000Z"
+    }
+  ]
+}

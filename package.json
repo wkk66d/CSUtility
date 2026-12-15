@@ -1,0 +1,16 @@
+{
+  "name": "csutility",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CS2 道具库 · GitHub Pages 静态站点与本地道具池管理后台",
+  "type": "module",
+  "scripts": {
+    "start": "node server/server.mjs",
+    "dev": "node --watch server/server.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:ui": "npm --prefix tests run ui"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

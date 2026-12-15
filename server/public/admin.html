@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="CSUtility 本地道具池管理后台：新增、编辑、删除道具 Profile，并一键 Push 到 GitHub 更新 GitHub Pages。">
+  <title>道具池管理 · CSUtility</title>
+  <link rel="icon" href="/admin/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <script src="/admin/admin.js" type="module"></script>
+</head>
+<body>
+  <a class="skip-link" href="#editor-title">跳到道具编辑表单</a>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="topbar-row">
+          <div class="brand" aria-label="CSUtility 道具池管理">
+            <span class="brand-mark" aria-hidden="true">CS</span>
+            <span class="brand-copy">
+              <span class="brand-name">CSUtility</span>
+              <span class="brand-divider" aria-hidden="true"></span>
+              <span class="brand-page">道具池管理</span>
+            </span>
+          </div>
+          <div class="topbar-actions">
+            <a class="btn btn-ghost" href="/" target="_blank" rel="noopener">
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M4 8.5h16"/><path d="M7 6v2.5"/></svg>
+              <span>站点预览</span>
+            </a>
+            <a class="btn btn-ghost" id="live-site-link" href="https://wkk66d.github.io/CSUtility/" target="_blank" rel="noopener" hidden>
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.3 3.9 5.2 3.9 8.5s-1.3 6.2-3.9 8.5c-2.6-2.3-3.9-5.2-3.9-8.5S9.4 5.8 12 3.5Z"/></svg>
+              <span>线上站点</span>
+              <svg class="btn-icon btn-icon-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M9 6H6a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-3"/></svg>
+            </a>
+            <button class="btn btn-primary btn-push" id="publish-btn" type="button" aria-label="一键 Push 到 GitHub">
+              <span class="btn-spinner" aria-hidden="true"></span>
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/></svg>
+              <span id="publish-btn-label">一键 Push 到 GitHub</span>
+            </button>
+          </div>
+        </div>
+        <div class="syncbar">
+          <span class="sync-pill is-loading" id="sync-pill" role="status" aria-live="polite">
+            <span class="sync-dot" aria-hidden="true"></span>
+            <span id="sync-pill-text">读取同步状态…</span>
+          </span>
+          <span class="sync-meta" id="sync-meta"></span>
+          <button class="sync-refresh" id="refresh-status-btn" type="button" aria-label="刷新 Git 同步状态" title="刷新同步状态">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="pool-panel" aria-labelledby="pool-title">
+        <div class="pool-head">
+          <div class="pool-heading">
+            <h2 id="pool-title">道具池</h2>
+            <span class="pool-count" id="pool-count">加载中…</span>
+          </div>
+          <button class="btn btn-dark btn-new" id="new-item-btn" type="button">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            <span>新增道具</span>
+          </button>
+        </div>
+        <div class="pool-scroll" id="pool-scroll">
+          <div class="pool-loading" id="pool-loading" role="status">
+            <span class="sr-only">正在加载道具池…</span>
+            <div class="skeleton-row" aria-hidden="true">
+              <span class="skeleton sk-thumb"></span>
+              <span class="sk-lines"><span class="skeleton sk-line sk-line-lg"></span><span class="skeleton sk-line sk-line-sm"></span></span>
+            </div>
+            <div class="skeleton-row" aria-hidden="true">
+              <span class="skeleton sk-thumb"></span>
+              <span class="sk-lines"><span class="skeleton sk-line sk-line-md"></span><span class="skeleton sk-line sk-line-sm"></span></span>
+            </div>
+            <div class="skeleton-row" aria-hidden="true">
+              <span class="skeleton sk-thumb"></span>
+              <span class="sk-lines"><span class="skeleton sk-line sk-line-lg"></span><span class="skeleton sk-line sk-line-md"></span></span>
+            </div>
+          </div>
+          <div class="pool-empty" id="pool-empty" hidden>
+            <span class="empty-art" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 16 4l12 6.5v11L16 28 4 21.5v-11Z"/><path d="m4 10.5 12 6.5 12-6.5M16 17v11"/><path d="M24 8.2 12 2.2"/></svg>
+            </span>
+            <h3>道具池还是空的</h3>
+            <p>还没有任何道具 Profile。点击「新增道具」，填写地图、阵营、道具名与丢法名，上传图片示意并补充文字，保存后就会出现在这里。</p>
+            <button class="btn btn-primary" id="empty-new-btn" type="button">
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              <span>新增第一个道具</span>
+            </button>
+          </div>
+          <div class="pool-error" id="pool-error" role="alert" hidden>
+            <span class="error-art" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4 3 27h26L16 4Z"/><path d="M16 12v7M16 23h.01"/></svg>
+            </span>
+            <h3>道具池加载失败</h3>
+            <p id="pool-error-text"></p>
+            <button class="btn btn-outline" id="pool-retry-btn" type="button">重新加载</button>
+          </div>
+          <div class="pool-groups" id="pool-groups" hidden></div>
+        </div>
+        <div class="pool-foot">
+          <svg class="foot-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5c0-1.1 3.6-2 8-2s8 .9 8 2-3.6 2-8 2-8-.9-8-2Z"/><path d="M4 6.5v11c0 1.1 3.6 2 8 2s8-.9 8-2v-11"/><path d="M4 12c0 1.1 3.6 2 8 2s8-.9 8-2"/></svg>
+          <span>本地数据：<code>docs/data/utilities.json</code></span>
+        </div>
+      </section>
+
+      <section class="editor-panel" id="editor-panel" aria-labelledby="editor-title">
+        <div class="editor-head">
+          <div class="editor-heading">
+            <p class="eyebrow" id="editor-eyebrow">新增 Profile</p>
+            <h2 id="editor-title">新增道具</h2>
+            <p class="editor-sub" id="editor-sub">填写地图、阵营、道具名与丢法名，上传图片示意并补充文字，保存后自动生成一条道具 Profile。</p>
+          </div>
+          <div class="editor-profile" id="editor-profile" hidden>
+            <div class="profile-line">
+              <span class="profile-label">Profile ID</span>
+              <code class="profile-id" id="editor-id"></code>
+            </div>
+            <div class="profile-line">
+              <span class="profile-label">时间</span>
+              <span class="profile-times" id="editor-times"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-banner" id="form-banner" role="alert" tabindex="-1" hidden>
+          <span class="banner-icon" aria-hidden="true">!</span>
+          <p class="banner-text" id="form-banner-text"></p>
+        </div>
+
+        <form class="editor-form" id="editor-form" novalidate autocomplete="off">
+          <div class="form-grid">
+            <div class="field" data-field="map">
+              <label class="field-label" for="field-map">地图 <span class="req" aria-hidden="true">*</span></label>
+              <input class="input" id="field-map" name="map" type="text" list="map-options" placeholder="例如：Mirage" required autocomplete="off" spellcheck="false" aria-describedby="hint-map err-map">
+              <datalist id="map-options">
+                <option value="Mirage"></option>
+                <option value="Inferno"></option>
+                <option value="Dust2"></option>
+                <option value="Nuke"></option>
+                <option value="Ancient"></option>
+                <option value="Anubis"></option>
+                <option value="Vertigo"></option>
+                <option value="Overpass"></option>
+                <option value="Train"></option>
+              </datalist>
+              <p class="field-hint" id="hint-map">可从建议中选择，也可输入任意地图名；最多 80 个字符。</p>
+              <p class="field-error" id="err-map" hidden></p>
+            </div>
+
+            <div class="field" data-field="side">
+              <span class="field-label" id="side-label">阵营 <span class="req" aria-hidden="true">*</span></span>
+              <div class="segmented" role="radiogroup" aria-labelledby="side-label" aria-required="true" id="side-group">
+                <button class="seg-btn seg-ct" type="button" role="radio" aria-checked="true" data-side="CT" id="side-ct" tabindex="0">CT <span class="seg-sub">防守</span></button>
+                <button class="seg-btn seg-t" type="button" role="radio" aria-checked="false" data-side="T" id="side-t" tabindex="-1">T <span class="seg-sub">进攻</span></button>
+              </div>
+              <p class="field-hint">选择该道具所属阵营，列表会按 CT 在前、T 在后排序。</p>
+              <p class="field-error" id="err-side" hidden></p>
+            </div>
+
+            <div class="field" data-field="utility">
+              <label class="field-label" for="field-utility">道具名 <span class="req" aria-hidden="true">*</span></label>
+              <input class="input" id="field-utility" name="utility" type="text" placeholder="例如：A点回防烟" required autocomplete="off" aria-describedby="err-utility">
+              <p class="field-error" id="err-utility" hidden></p>
+            </div>
+
+            <div class="field" data-field="throwName">
+              <label class="field-label" for="field-throwName">丢法名 <span class="req" aria-hidden="true">*</span></label>
+              <input class="input" id="field-throwName" name="throwName" type="text" placeholder="例如：警家丢法" required autocomplete="off" aria-describedby="err-throwName">
+              <p class="field-error" id="err-throwName" hidden></p>
+            </div>
+
+            <div class="field field-full" data-field="imageDataUrl">
+              <div class="field-label-row">
+                <label class="field-label" id="image-label" for="image-input">图片示意 <span class="req" id="image-req" aria-hidden="true">*</span></label>
+                <span class="field-note" id="image-mode-note">必填 · 支持 PNG / JPEG / WebP / GIF / AVIF，单张不超过 12 MB</span>
+              </div>
+              <input class="sr-only image-input" id="image-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" aria-labelledby="image-label" aria-describedby="hint-image err-imageDataUrl">
+              <label class="dropzone" id="dropzone" for="image-input">
+                <span class="dz-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m21 15.5-4.8-4.8L5.5 21"/></svg>
+                </span>
+                <span class="dz-copy">
+                  <strong>拖拽图片到这里，或点击选择文件</strong>
+                  <span id="hint-image">支持任意尺寸与比例，最大 12 MB；可直接拖入图片。</span>
+                </span>
+              </label>
+              <div class="image-preview" id="image-preview" hidden>
+                <div class="preview-media" id="preview-media">
+                  <img id="preview-img" alt="图片示意预览" decoding="async">
+                  <div class="preview-fallback" id="preview-fallback" hidden>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m3 16 5-5 4 4 3-3 6 6"/><path d="M8 9.5h.01"/></svg>
+                    <strong id="preview-fallback-title">图片无法显示</strong>
+                    <span id="preview-fallback-text"></span>
+                  </div>
+                </div>
+                <div class="preview-info">
+                  <span class="preview-state" id="preview-state"></span>
+                  <span class="preview-name" id="preview-name"></span>
+                  <div class="preview-actions">
+                    <button class="btn btn-small btn-outline" id="replace-image-btn" type="button">更换图片</button>
+                    <button class="btn btn-small btn-ghost-ink" id="remove-image-btn" type="button" hidden>移除新图片</button>
+                  </div>
+                </div>
+              </div>
+              <p class="field-error" id="err-imageDataUrl" hidden></p>
+            </div>
+
+            <div class="field field-full" data-field="text">
+              <div class="field-label-row">
+                <label class="field-label" for="field-text">文字补充 <span class="req" aria-hidden="true">*</span></label>
+                <span class="field-note field-counter" id="text-counter">0 / 20000</span>
+              </div>
+              <textarea class="input textarea" id="field-text" name="text" rows="8" placeholder="站位：…&#10;瞄准：…&#10;落点：…" required aria-describedby="hint-text err-text"></textarea>
+              <p class="field-hint" id="hint-text">纯文本，换行会原样保留；无需 Markdown。最多 20000 个字符，支持中文、英文、符号与 emoji。</p>
+              <p class="field-error" id="err-text" hidden></p>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <p class="form-note">保存后仅更新本地数据；点击右上角「一键 Push 到 GitHub」后，线上站点才会更新。</p>
+            <div class="form-buttons">
+              <button class="btn btn-outline btn-cancel" id="cancel-edit-btn" type="button" hidden>取消编辑</button>
+              <button class="btn btn-primary btn-submit" id="submit-btn" type="submit">
+                <span class="btn-spinner" aria-hidden="true"></span>
+                <span id="submit-btn-label">保存并生成 Profile</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <dialog class="modal" id="delete-dialog" aria-labelledby="delete-dialog-title">
+    <div class="modal-card">
+      <span class="modal-icon modal-icon-danger" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="m6.5 7 .9 13h9.2l.9-13"/><path d="M10 11v6M14 11v6"/></svg>
+      </span>
+      <h2 class="modal-title" id="delete-dialog-title">删除这个道具 Profile？</h2>
+      <p class="modal-text">删除后无法恢复。如果示意图是上传的图片文件，且不再被其他 Profile 引用，也会一并清理；线上站点需要再次 Push 才会更新。</p>
+      <div class="delete-target">
+        <span class="delete-target-title" id="delete-target-title"></span>
+        <span class="delete-target-meta" id="delete-target-meta"></span>
+      </div>
+      <div class="modal-error" id="delete-error" role="alert" hidden></div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" id="delete-cancel-btn" type="button" autofocus>取消</button>
+        <button class="btn btn-danger" id="delete-confirm-btn" type="button">
+          <span class="btn-spinner" aria-hidden="true"></span>
+          <span id="delete-confirm-label">确认删除</span>
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="modal modal-wide" id="publish-dialog" aria-labelledby="publish-dialog-title">
+    <div class="modal-card">
+      <span class="modal-icon modal-icon-danger" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2.8 19.5h18.4L12 3Z"/><path d="M12 9.5v4.5M12 17h.01"/></svg>
+      </span>
+      <h2 class="modal-title" id="publish-dialog-title">发布失败</h2>
+      <p class="modal-text" id="publish-dialog-message"></p>
+      <p class="publish-commit" id="publish-commit" hidden></p>
+      <div class="detail-block" id="publish-detail-block" hidden>
+        <div class="detail-head">
+          <span class="detail-title">错误详情</span>
+          <button class="btn btn-small btn-outline" id="copy-detail-btn" type="button">复制详情</button>
+        </div>
+        <pre class="detail-pre" id="publish-detail" tabindex="0"></pre>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-dark" id="publish-dialog-close" type="button" autofocus>关闭</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast-region" id="toast-region" role="status" aria-live="polite" aria-atomic="false"></div>
+</body>
+</html>

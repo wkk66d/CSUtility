@@ -1,0 +1,73 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** Absolute path to the `server/` directory. */
+export const SERVER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+/** Repository root by default: parent of `server/`. */
+export const DEFAULT_REPO_ROOT = path.resolve(SERVER_DIR, '..');
+/** Static admin assets live here (always served under /admin). */
+export const ADMIN_PUBLIC_DIR = path.join(SERVER_DIR, 'public');
+export const DEFAULT_PAGES_URL = 'https://wkk66d.github.io/CSUtility/';
+
+export const DEFAULT_HOST = '127.0.0.1';
+export const DEFAULT_PORT = 4173;
+/** Base64 of a 12 MiB image is 16 MiB by itself; leave room for JSON + long text. */
+export const MAX_BODY_BYTES = 17 * 1024 * 1024;
+export const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
+export const PUBLISH_TIMEOUT_MS = 120_000;
+
+function nonEmpty(value) {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : '';
+}
+
+function resolveDir(value, fallback, envName) {
+  const raw = nonEmpty(value);
+  if (!raw) return fallback;
+  const resolved = path.resolve(raw);
+  if (resolved === path.parse(resolved).root) {
+    throw new Error(`${envName} 不能指向磁盘根目录：${raw}`);
+  }
+  return resolved;
+}
+
+/**
+ * Resolve runtime configuration from environment variables.
+ *
+ * Supported overrides:
+ *   PORT                   default 4173 (0 = pick a free port)
+ *   HOST                   default 127.0.0.1
+ *   CSUTILITY_DOCS_DIR     docs root served at / and written to; default <repo>/docs
+ *   CSUTILITY_REPO_DIR     git root used by /api/status and /api/publish; default repo root (parent of server/)
+ *   CSUTILITY_PAGES_URL    public GitHub Pages URL reported by /api/status
+ */
+export function loadConfig(env = process.env) {
+  const requestedPort = nonEmpty(env.PORT);
+  let port = DEFAULT_PORT;
+  if (requestedPort) {
+    if (!/^\d+$/.test(requestedPort)) {
+      throw new Error(`PORT 环境变量无效：${requestedPort}（应为 0-65535 的整数）`);
+    }
+    port = Number.parseInt(requestedPort, 10);
+    if (port < 0 || port > 65535) {
+      throw new Error(`PORT 环境变量无效：${requestedPort}（应为 0-65535 的整数）`);
+    }
+  }
+
+  const repoDir = resolveDir(env.CSUTILITY_REPO_DIR, DEFAULT_REPO_ROOT, 'CSUTILITY_REPO_DIR');
+  const docsDir = resolveDir(env.CSUTILITY_DOCS_DIR, path.join(repoDir, 'docs'), 'CSUTILITY_DOCS_DIR');
+  const pagesUrl = nonEmpty(env.CSUTILITY_PAGES_URL) || DEFAULT_PAGES_URL;
+
+  return {
+    host: nonEmpty(env.HOST) || DEFAULT_HOST,
+    port,
+    repoDir,
+    docsDir,
+    pagesUrl,
+    adminDir: ADMIN_PUBLIC_DIR,
+    dataFile: path.join(docsDir, 'data', 'utilities.json'),
+    uploadsDir: path.join(docsDir, 'assets', 'images', 'uploads'),
+    maxBodyBytes: MAX_BODY_BYTES,
+    maxImageBytes: MAX_IMAGE_BYTES,
+    publishTimeoutMs: PUBLISH_TIMEOUT_MS,
+  };
+}

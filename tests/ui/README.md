@@ -1,0 +1,83 @@
+# CSUtility 浏览器验收测试（tests/ui）
+
+用 `playwright-core` 驱动**系统 Chrome**（不下载浏览器）对真实站点与真实管理后台做端到端验收。
+本目录**不**被根目录 `npm test` 收集；`npm test` 只跑零依赖的 API/集成测试（`tests/api.test.mjs`）。
+
+## 前置条件
+
+- Node.js ≥ 20（本机实测 v24.14.0）
+- 系统已安装 Google Chrome（默认 `C:\Program Files\Google\Chrome\Application\chrome.exe`；可用环境变量 `CHROME_PATH` 覆盖）
+- 安装测试依赖（仅 `tests/node_modules`，已被 `.gitignore` 忽略）：
+
+```powershell
+# 在仓库根目录执行
+npm --prefix tests install
+```
+
+> 不装依赖直接运行会报 `Cannot find package 'playwright-core'`；本套测试不会下载 Chromium。
+
+## 运行
+
+在仓库根目录执行：
+
+```powershell
+# 静态站点验收（8 个用例，约 25–30 秒）
+node --test tests/ui/site.test.mjs
+
+# 后台验收（4 个用例，约 30–35 秒）
+node --test tests/ui/admin.test.mjs
+
+# 全部（两个文件并行跑，各自使用独立临时目录与临时端口；约 35–45 秒）
+node --test tests/ui/*.test.mjs
+
+# 或者使用 tests/package.json 里的脚本
+npm --prefix tests run ui
+```
+
+截图输出到仓库根目录的 `qa-artifacts/`（已忽略，不进入交付）；用例失败时会自动打印浏览器 console/pageerror/失败响应/弹窗信息。
+
+## 隔离与安全
+
+- 每个用例用 `os.tmpdir()` 下的临时目录：临时复制真实 `docs/`，按需叠加 `tests/fixtures/docs`，并创建临时 git 仓库 + 裸远程（`main` 分支、本地 `user.name/email`）。
+- 真实 `docs/`、真实 git 仓库与真实 remote **只读**、不写入；`site.test.mjs` 末尾会断言真实 `docs/data/utilities.json` 仍是 77 字节空库、真实 `docs/` 无 fixtures/uploads、真实远程未被修改。
+- 测试结束会关闭浏览器、停止服务、删除临时目录；不占用固定端口（`PORT=0` 由服务端选空闲端口）。
+- 唯一允许的 404 是夹具故意缺失的 `assets/images/fixtures/missing.png`（缺图回退场景）。
+- 错误路径用例会**故意**触发 400/409/502（非法图片、重复创建、发布失败），Chrome 会为这些请求打印 "Failed to load resource"；用例只放行这些明确的错误响应，其余 console error / pageerror / 失败请求 / 弹窗一律视为失败。
+
+## 覆盖范围
+
+### `site.test.mjs`（静态站点）
+
+1. 四层导航（地图 / 阵营 / 道具名 / 丢法）逐级点击、级联自动选中、单阵营地图禁用不可用阵营、恰好两个内容区块（图片示意 + 文字补充）、缺图回退、侧边栏独立滚动与后台入口可达。
+2. 6 个视口：1440×900、1280×800、1024×768、768×1024、390×844、1920×1080 —— 1440/1920 侧边栏精确 20%；1440/1280 两栏；其余单栏；无横向溢出；所有可见文字 ≥16px。
+3. 20 条夹具全部逐条渲染：超长中英文地图/道具/丢法名、1115 字多段长文本（空行/Tab/长 URL/长 token）、`<script>`/`<b>`/`& < > " '` 原样显示且不注入、emoji/日文、极短文本；11 张图（宽/竖/方/透明/WebP/GIF/大图/卡片）自然尺寸正确、`object-fit: contain` 不变形；透明 PNG 保留 alpha；GIF 实际播放（两次采样帧不同）；缺图回退稳定。
+4. 灯箱：点击打开、Esc / 关闭按钮 / 点击背景关闭、关闭后焦点回到图片按钮、图片按原始宽高比完整适配视口（1440 与 390）。
+5. 深链：从真实点击得到 hash，新标签页打开 + 刷新恢复；`hashchange` 切换；不存在/过期的 hash 回退到第一条并规范化 hash。
+6. 空库：真实空数据结构下四层导航标签仍在、`暂无道具` 空状态、无破版、1440/390 截图。
+7. 移动端 390：四层点击、长文本/长名称/特殊字符/竖图/缺图全部无横向溢出、可滚动阅读。
+8. GitHub Pages 子路径模拟：用静态服务器把临时 `docs/` 挂在 `/CSUtility/`，并用 `--host-resolver-rules` 把 `wkk66d.github.io` 映射到本机（非 localhost 主机）——验证数据/图片/样式/脚本都从 `/CSUtility/` 相对路径加载、深链与刷新可用、缺图回退可用、**「道具池管理」入口在 GitHub Pages 主机上隐藏**。
+
+### `admin.test.mjs`（管理后台）
+
+1. 1440：20 条夹具列表、7 个地图分组与 CT/T 计数、缩略图（19 张加载 + 缺图回退图标）、状态栏（分支/最近提交/线上站点链接）、新建表单默认态、双栏布局、无溢出、文字 ≥16px。
+2. 1440 全生命周期：真实表单创建（超长 Unicode 地图/道具/丢法 + 1000+ 字多段文本 + AVIF 上传与预览）→ 生成 Profile 并切到编辑态 → 站点显示（AVIF 640×400、`<script>` 字面显示）→ 修改四个关键词（含阵营 T→CT）与文字 → 替换图片（WebP，旧上传清理）→ 删除（取消/确认、上传清理、表单复位）→ 一键 Push（提交 + 推送裸远程、远端树与本地一致、状态已同步）→ 再次发布为 clean → 破坏 remote 触发发布失败弹窗（本地提交保留、错误详情、待推送计数）→ 恢复 remote 重试推送成功。
+3. 390：移动端列表与缩略图；真实表单创建（长文本 + 图片）、编辑文字、替换图片、删除弹窗不超视口、删除、一键 Push；全程无横向溢出、无小字。
+4. 空池：空状态、空表单校验、SVG/0 字节文件客户端拒绝、伪造 PNG 服务端 400 拒绝、从空池创建第一条、重复创建 409 冲突提示；覆盖 1440 与 390 空状态截图。
+
+## 截图（`qa-artifacts/`，git-ignored）
+
+- `site-populated-1440.png`、`site-dust2-1440.png`、`site-missing-image-1440.png`、`site-long-names-1440.png`、`site-special-chars-1440.png`、`site-sidebar-bottom-1440.png`
+- `site-viewport-{width}x{height}.png`（6 个视口）、`site-mobile-full-390.png`
+- `site-img-*.png`（宽/竖/方/透明/WebP/GIF/大图/缺图/长文本/特殊字符/空白/短文本/长名称）、`site-lightbox-*.png`
+- `site-empty-1440x900.png`、`site-empty-390x844.png`、`site-pages-subpath-*.png`
+- `site-admin-created-1440.png`、`site-admin-edited-1440.png`、`site-admin-replaced-1440.png`、`site-admin-published-edit-1440.png`
+- `admin-populated-1440.png`、`admin-create-filled-1440.png`、`admin-create-preview-1440.png`、`admin-delete-dialog-1440.png`、`admin-published-1440.png`、`admin-clean-publish-1440.png`、`admin-publish-error-1440.png`、`admin-retry-published-1440.png`
+- `admin-empty-1440.png`、`admin-empty-390.png`、`admin-empty-validation-1440.png`、`admin-empty-fake-preview-1440.png`、`admin-empty-invalid-upload-1440.png`、`admin-empty-created-1440.png`、`admin-empty-duplicate-1440.png`
+- `admin-mobile-populated-390.png`、`admin-mobile-create-preview-390.png`、`admin-mobile-created-row-390.png`、`admin-mobile-created-390.png`、`admin-mobile-delete-dialog-390.png`、`admin-mobile-published-390.png`
+
+## 故障排查
+
+- **Chrome 未找到**：安装 Chrome 或设置 `CHROME_PATH`（例如 `$env:CHROME_PATH = 'D:\Chrome\chrome.exe'`）。
+- **`ERR_NAME_NOT_RESOLVED` / 页面打不开**：测试启动 Chrome 时已带 `--no-proxy-server`；若本机策略强制代理，请为该进程放行 `127.0.0.1`。
+- **子路径用例**：只把 `wkk66d.github.io` 映射到 `127.0.0.1`，不会访问外网或真实 GitHub Pages。
+- **想保留截图做证据**：直接运行用例即可；`qa-artifacts/` 已有历史截图会被覆盖同名文件，旧文件不会自动清理，需要时手动删除。

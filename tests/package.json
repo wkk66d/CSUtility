@@ -1,0 +1,15 @@
+{
+  "name": "csutility-qa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browser acceptance tests for CSUtility (playwright-core + system Chrome). Not picked up by the root `npm test`; see tests/ui/README.md.",
+  "type": "module",
+  "scripts": {
+    "ui": "node --test ui/*.test.mjs",
+    "ui:site": "node --test ui/site.test.mjs",
+    "ui:admin": "node --test ui/admin.test.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0"
+  }
+}

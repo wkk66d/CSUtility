@@ -1,0 +1,14 @@
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
+
+# Local test and QA scratch space
+tests/tmp/
+tests/.tmp/
+tests/node_modules/
+qa-artifacts/
+screenshots/tmp/

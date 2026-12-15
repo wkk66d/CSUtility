@@ -1,0 +1,3 @@
+This is plain text, not a PNG image.
+A backend that validates image uploads by magic bytes / decoding must reject this file.
+It is named .png on purpose (fake extension).

@@ -1,0 +1,147 @@
+# CSUtility
+
+CS2 道具库：一个部署在 GitHub Pages 的纯静态道具记录站，配一个本地零依赖 Node 后台，用来维护道具池并一键推送到 GitHub。
+
+- 在线站点：<https://wkk66d.github.io/CSUtility/>
+- 仓库地址：<https://github.com/wkk66d/CSUtility>
+
+> 初始道具池为空，站点不内置示例数据。通过本地后台添加任意文字与图片，点击「一键 Push 到 GitHub」即可发布。`tests/fixtures/` 中的内容仅用于验证渲染与接口，不会部署到站点。
+
+## 界面预览
+
+以下截图使用 `tests/fixtures/` 中的测试内容渲染，仅用于展示任意文字与图片的呈现效果，不会随站点发布；线上站点初始为空道具池。
+
+![站点桌面端](screenshots/site-desktop.png)
+
+![站点移动端](screenshots/site-mobile.png)
+
+![道具池管理后台](screenshots/admin-edit.png)
+
+## 站点
+
+- 左侧导航在桌面端占 20% 宽度（1440/1920 下精确为 20%；1280/1024 等窄桌面为保证可读性最小 280px），依次为 **地图 → 阵营（CT / T）→ 道具名 → 丢法** 四层，点击即逐层展开当前内容。
+- 右侧显示选中的具体道具，分为 **图片示意** 与 **文字补充** 两栏；图片可点击放大。
+- 长地图名、长道具名、长段多行文字、特殊字符、任意宽高比的图片都会自动换行或等比完整显示，不裁切、不溢出。
+- 选中状态写入 URL hash，可直接分享或刷新恢复，例如 `#map=Mirage&side=T&utility=道具名&throw=丢法名`。
+- 本地打开站点时会显示「道具池管理」入口；GitHub Pages 上不显示。站点本身只读取 `docs/data/utilities.json`，不依赖后台在线。
+
+## 本地后台
+
+需要 Node.js 20 或更高版本，无第三方依赖。
+
+```powershell
+npm start
+# 或双击 start.cmd
+```
+
+- 站点预览：<http://127.0.0.1:4173/>
+- 道具池管理：<http://127.0.0.1:4173/admin>
+- 端口可通过环境变量 `PORT` 修改；服务默认只监听 `127.0.0.1`。
+
+### 道具池管理
+
+- 新增：填写 **地图、阵营、道具名、丢法名** 四个关键词，上传 **图片示意**，填写 **文字补充**，保存后自动生成一条道具 Profile。
+- 修改：点击列表中的「编辑」，可修改全部四个关键词、文字，并替换图片。
+- 删除：删除前会二次确认；不再被引用的上传图片会一并清理，种子/静态图片不会被误删。
+- 图片：支持 PNG、JPEG、WebP、GIF、AVIF，任意宽高比，单张不超过 12 MiB；上传文件写入 `docs/assets/images/uploads/`。
+- 列表、表单、发布状态都会实时刷新；所有修改直接落盘到 `docs/data/utilities.json`。
+- 所有修改类接口都要求 `Content-Type: application/json`；图片以 base64 data URL 提交，服务端会校验声明格式与文件头（拒绝 SVG、伪造扩展名等）。
+
+### 自动 Push
+
+点击右上角「一键 Push 到 GitHub」，后台会依次执行：
+
+1. `git add -A`（暂存仓库内全部改动，含数据与上传图片）；
+2. 有改动时 `git commit`；
+3. `git push origin main`。
+
+推送成功后，GitHub Pages 会依据 `main` 分支的 `/docs` 目录自动重新构建，无需额外操作。若没有待发布内容，会提示「没有待发布的修改」；失败时会展示 git 的原始错误信息。
+
+自动 Push 依赖本机 git 对 `origin` 的推送权限。当前工作区已配置 SSH deploy key（`ssh.github.com:443`）；换机器使用时，请先配置好可推送的 remote / 凭据。后台不保存任何 GitHub Token。
+
+## 项目结构
+
+```text
+docs/                    # GitHub Pages 静态站点（发布目录）
+  index.html / styles.css / app.js
+  data/utilities.json    # 道具池数据
+  assets/images/         # 静态图片与 uploads/（首次上传后生成）
+server/                  # 本地零依赖 Node 后台
+  server.mjs             # 入口：静态站点 + /admin + /api
+  public/                # 管理后台前端
+tests/                   # 自动化测试与任意内容测试夹具（tests/fixtures/）
+screenshots/             # README 使用的界面截图
+```
+
+## 数据格式
+
+`docs/data/utilities.json`：
+
+```json
+{
+  "version": 1,
+  "updatedAt": "2026-12-15T10:30:00.000Z",
+  "items": [
+    {
+      "id": "…",
+      "map": "…",
+      "side": "CT",
+      "utility": "…",
+      "throwName": "…",
+      "image": "assets/images/uploads/….png",
+      "text": "…",
+      "createdAt": "…",
+      "updatedAt": "…"
+    }
+  ]
+}
+```
+
+- `side` 仅允许 `CT` 或 `T`；`image` 为相对 `docs/` 的路径。
+- 同一组「地图 + 阵营 + 道具名 + 丢法名」不可重复。
+- 条目按地图顺序（Mirage、Inferno、Dust2、Nuke、Ancient、Anubis、Vertigo、Overpass、Train，其余在地图之后）及阵营 `CT → T` 稳定排序。
+
+## 本地 API
+
+后台接口仅供本机管理后台使用，绑定 `127.0.0.1`，不开放 CORS。除 `GET` 外的请求（包括 `DELETE` 与 `POST /api/publish`）都要求 `Content-Type: application/json`，并拒绝跨站 `Origin`。出错时返回 `{ error, fields?, detail? }`，其中 `detail` 为便于排查的 git/校验细节。
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/health` | 健康检查 |
+| GET | `/api/utilities` | 读取完整道具池 |
+| POST | `/api/utilities` | 新增 Profile（含图片 data URL），返回 `{ item }` |
+| PUT | `/api/utilities/:id` | 修改关键词、文字，可选替换图片，返回 `{ item }` |
+| DELETE | `/api/utilities/:id` | 删除 Profile（需带 JSON Content-Type），返回 `{ deletedId, imageDeleted }` |
+| GET | `/api/status` | 当前分支、待发布改动数、领先提交数、最近提交、Pages 地址 |
+| POST | `/api/publish` | 一键提交并推送，返回 `{ status: "pushed" \| "clean", … }`；push 失败返回 502 与 `detail`，本地提交会保留，重试即可继续推送 |
+
+各接口的字段上限：地图 80 字符、道具名/丢法名 120 字符、文字补充 20000 字符（按 Unicode 码点计，保留换行与制表符，不做 HTML 转义）；保存时会去除各关键词与文字的首尾空白，内部换行、空行与 Tab 保留。图片解码后不超过 12 MiB，请求体上限 17 MiB。测试时可用 `CSUTILITY_DOCS_DIR`、`CSUTILITY_REPO_DIR` 指向临时目录与临时 git 仓库，避免污染本仓库；`CSUTILITY_PAGES_URL` 可覆盖状态接口中的线上地址；`PORT` 可修改端口。
+
+## 测试
+
+项目包含两套测试，均在临时目录中运行，不会改动真实 `docs/`、真实 git 历史或远端。
+
+### API 与集成测试（零依赖）
+
+```powershell
+npm test
+```
+
+`tests/api.test.mjs` 会启动真实后端，并在临时目录中复制站点数据、创建临时 git 仓库与裸远程，覆盖：CRUD 与校验、重复项、任意文字（超长、多段、特殊字符、emoji）、图片上传（PNG/JPEG/WebP/GIF/AVIF、大小与魔数校验）/替换/删除清理、并发、状态查询、自动 Push 的提交推送、clean 与失败重试路径，以及路径穿越、跨站与 Content-Type 限制。
+
+`tests/fixtures/` 是仅测试使用的任意内容夹具（20 条 Profile、11 张不同宽高比/格式图片、非法上传样例），不会打进 `docs/`。
+
+### 浏览器验收测试（Playwright + 系统 Chrome）
+
+```powershell
+npm --prefix tests install
+npm run test:ui
+```
+
+`tests/ui/` 包含 12 个用例（8 个站点 + 4 个后台），覆盖：四层导航点击与级联、任意文字与任意图片（宽/高/方/透明/WebP/GIF/AVIF/大图/缺图回退）、灯箱、深链、空库、6 个视口的响应式与“无小字/无横向溢出”、GitHub Pages 子路径模拟，以及后台创建、编辑、替换图片、删除、发布、失败重试、移动端与空库流程。详细说明与截图清单见 [`tests/ui/README.md`](tests/ui/README.md)。
+
+## 说明
+
+- 本站按用户要求不预置 CS2 示例道具；任意文字与图片的显示能力通过测试夹具和浏览器验收验证。
+- 本地后台是单用户工具，不带登录鉴权，请保持仅本机使用，不要把管理接口直接暴露到公网。
+- 自动 Push 以 `main` 分支与 `origin` 为准；若远端已领先或存在冲突，需先手动同步再发布。
