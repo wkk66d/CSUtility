@@ -255,7 +255,6 @@ button {
   cursor: pointer;
   appearance: none;
   -webkit-tap-highlight-color: transparent;
-  transition: color 0.16s var(--ease), background-color 0.16s var(--ease);
 }
 
 .tree-row:hover {
@@ -274,7 +273,7 @@ button {
   height: 16px;
   margin-top: 5px;
   color: rgba(243, 239, 231, 0.44);
-  transition: transform 0.18s var(--ease), color 0.16s var(--ease);
+  transition: transform 0.18s var(--ease);
 }
 
 .tree-chevron-space {
@@ -289,7 +288,28 @@ button {
   height: 18px;
   margin-top: 4px;
   color: rgba(243, 239, 231, 0.56);
-  transition: color 0.16s var(--ease);
+}
+
+.tree-map-icon {
+  width: 18px;
+  height: 18px;
+  margin-top: 4px;
+  color: rgba(243, 239, 231, 0.58);
+}
+
+.tree-side-icon {
+  width: 18px;
+  height: 18px;
+  margin-top: 4px;
+  transition: filter 0.16s var(--ease);
+}
+
+.tree-side-icon--ct {
+  color: var(--ct-dark);
+}
+
+.tree-side-icon--t {
+  color: var(--t-dark);
 }
 
 .tree-file-icon {
@@ -297,19 +317,18 @@ button {
   height: 18px;
   margin-top: 4px;
   color: rgba(243, 239, 231, 0.5);
-  transition: color 0.16s var(--ease);
 }
 
-/* Folder open/closed icon + chevron rotation */
-.tree-folder-icon--open {
+/* Utility folder open/closed icons + chevron rotation for every folder row */
+.tree-row--utility > .tree-folder-icon--open {
   display: none;
 }
 
-.tree-folder[aria-expanded="true"] > .tree-folder-icon--open {
+.tree-row--utility[aria-expanded="true"] > .tree-folder-icon--open {
   display: block;
 }
 
-.tree-folder[aria-expanded="true"] > .tree-folder-icon--closed {
+.tree-row--utility[aria-expanded="true"] > .tree-folder-icon--closed {
   display: none;
 }
 
@@ -326,8 +345,27 @@ button {
   color: var(--cream);
 }
 
-.tree-folder[aria-expanded="true"]:not(.is-ancestor) > .tree-folder-icon {
+.tree-row--utility[aria-expanded="true"]:not(.is-ancestor) > .tree-folder-icon {
   color: rgba(243, 239, 231, 0.86);
+}
+
+/* Map icon: cream when idle, orange for the active ancestor (open or closed). */
+.tree-folder:hover > .tree-map-icon {
+  color: var(--cream);
+}
+
+.tree-folder[aria-expanded="true"]:not(.is-ancestor) > .tree-map-icon {
+  color: rgba(243, 239, 231, 0.86);
+}
+
+.tree-folder.is-ancestor > .tree-map-icon,
+.tree-folder.is-ancestor:hover > .tree-map-icon {
+  color: var(--orange);
+}
+
+/* Side icons: CT blue / T amber; brighten slightly on hover, never recolor. */
+.tree-folder:hover > .tree-side-icon {
+  filter: brightness(1.14);
 }
 
 /* Per-level typography (nav labels stay 19–20px) */
@@ -457,7 +495,7 @@ button {
 
 .detail {
   width: 100%;
-  max-width: 1280px;
+  max-width: 1120px;
   margin: 0 auto;
   padding: clamp(36px, 5.4vh, 58px) clamp(28px, 4.2vw, 68px) clamp(52px, 7vh, 88px);
 }
@@ -562,13 +600,13 @@ button {
   text-wrap: balance;
 }
 
-/* Two-column profile body */
+/* Single-column profile body: 文字补充 above, 图片示意 below */
 
 .detail-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  gap: clamp(36px, 3.4vw, 56px);
-  align-items: start;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: clamp(34px, 4vh, 48px);
 }
 
 .panel {
@@ -607,7 +645,7 @@ button {
   background: var(--rule-light);
 }
 
-/* Image frame — 16:10, contain, never cropped */
+/* Image frame — 16:9, contain, never cropped */
 
 .image-card {
   position: relative;
@@ -650,7 +688,7 @@ button {
 .image-button {
   display: block;
   width: 100%;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 16 / 9;
   margin: 0;
   padding: 0;
   border: 0;
@@ -675,7 +713,7 @@ button {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 16 / 9;
   padding: 20px;
   background: var(--paper-light);
   color: var(--ink-muted);
@@ -696,7 +734,7 @@ button {
 /* Text column */
 
 .profile-text {
-  max-width: 34em;
+  max-width: 42em;
   margin: 0;
   padding-left: 22px;
   border-left: 3px solid var(--orange);
@@ -910,24 +948,6 @@ button {
 
 body.is-locked {
   overflow: hidden;
-}
-
-/* ---------- Narrow desktop / tablet: stack the two sections ---------- */
-
-@media (max-width: 1179px) {
-  .detail-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: clamp(32px, 4vw, 44px);
-  }
-
-  .panel--image,
-  .panel--text {
-    max-width: 820px;
-  }
-
-  .profile-text {
-    max-width: 36em;
-  }
 }
 
 /* ---------- Mobile: dark sidebar becomes a compact top panel with the same tree ---------- */

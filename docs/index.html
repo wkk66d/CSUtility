@@ -18,6 +18,9 @@
     <symbol id="icon-folder-closed" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
     <symbol id="icon-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
     <symbol id="icon-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8.5 13.5h7"/><path d="M8.5 17h4.5"/></symbol>
+    <symbol id="icon-map" viewBox="0 0 24 24"><path d="M3 6.5 8.5 4l7 2.8L21 4v13.5L15.5 20l-7-2.8L3 20V6.5Z"/><path d="M8.5 4v13.2"/><path d="M15.5 6.8V20"/></symbol>
+    <symbol id="icon-shield" viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 4.4-3.2 7.5-8 9-4.8-1.5-8-4.6-8-9V6l8-3Z"/><path d="M8.8 11.8 11 14l4.2-4.4"/></symbol>
+    <symbol id="icon-crosshair" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M12 2v3.5"/><path d="M12 18.5V22"/><path d="M2 12h3.5"/><path d="M18.5 12H22"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/></symbol>
   </svg>
 
   <div class="app">
@@ -70,9 +73,17 @@
         </p>
       </header>
       <div class="detail-grid">
+        <section class="panel panel--text" aria-labelledby="text-label">
+          <h2 class="section-label" id="text-label">
+            <span class="section-index" aria-hidden="true">01</span>
+            <span class="section-name">文字补充</span>
+            <span class="section-rule" aria-hidden="true"></span>
+          </h2>
+          <p class="profile-text"></p>
+        </section>
         <section class="panel panel--image" aria-labelledby="image-label">
           <h2 class="section-label" id="image-label">
-            <span class="section-index" aria-hidden="true">01</span>
+            <span class="section-index" aria-hidden="true">02</span>
             <span class="section-name">图片示意</span>
             <span class="section-rule" aria-hidden="true"></span>
           </h2>
@@ -83,14 +94,6 @@
               <span>图片暂缺</span>
             </div>
           </figure>
-        </section>
-        <section class="panel panel--text" aria-labelledby="text-label">
-          <h2 class="section-label" id="text-label">
-            <span class="section-index" aria-hidden="true">02</span>
-            <span class="section-name">文字补充</span>
-            <span class="section-rule" aria-hidden="true"></span>
-          </h2>
-          <p class="profile-text"></p>
         </section>
       </div>
     </article>

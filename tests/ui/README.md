@@ -22,7 +22,7 @@ npm --prefix tests install
 在仓库根目录执行：
 
 ```powershell
-# 静态站点验收（9 个用例，约 25–30 秒）
+# 静态站点验收（11 个用例，约 30–35 秒）
 node --test tests/ui/site.test.mjs
 
 # 后台验收（4 个用例，约 30–35 秒）
@@ -47,17 +47,19 @@ npm run test:ui
 
 ## 覆盖范围
 
-### `site.test.mjs`（静态站点，9 个用例）
+### `site.test.mjs`（静态站点，11 个用例）
 
 1. **文件夹树结构**：地图 / 阵营 / 道具名是带 chevron + 文件夹图标的文件夹（`aria-expanded`、`aria-controls`、`data-kind`），丢法是带文件图标的文件（`aria-current`）；旧的 `.nav-label/.nav-map/.nav-side/.nav-utility/.nav-throw` 扁平导航已不存在；只渲染可用阵营（Dust2 仅 T、Nuke/长地图仅 CT，无禁用按钮）；初始只展开当前路径（Mirage → CT → 道具名 → 丢法）；点折叠文件夹 → 展开中间层并选中其第一个丢法（右侧/hash 同步）；点已展开文件夹 → 只折叠、右侧/hash 不变且活动祖先标记保留；重新展开活动祖先 → 自动选中其第一个丢法；多点开的分支可同时保持展开；长名称在 260px 侧栏内换行；缺图回退。
 2. **键盘与焦点**：Enter/Space 展开/折叠/选文件；Tab 按可见行顺序移动（map → side → utility → file）；切换不重建 DOM（节点身份保持）、焦点不丢失；`aria-current` 仅一个；折叠后活动文件隐藏但保留 `aria-current`/祖先标记；点击文件夹行获得焦点。
-3. 6 个视口：1440×900、1280×800、1024×768、768×1024、390×844、1920×1080 —— 侧栏 `clamp(260px, 18vw, 360px)`：**1440/1280/1024 = 260px，1920 ≈ 345.6px（18vw）**；1440/1280 两栏，其余单栏；≤900 顶栏式布局且 `.nav` 高度封顶 `min(48vh, 400px)` 内部滚动；品牌与本地后台入口固定在视口内；无横向溢出；所有可见文字 ≥16px。
-4. 20 条夹具全部逐条渲染：超长中英文地图/道具/丢法名、1115 字多段长文本（空行/Tab/长 URL/长 token）、`<script>`/`<b>`/`& < > " '` 原样显示且不注入、emoji/日文、极短文本；11 张图（宽/竖/方/透明/WebP/GIF/大图/卡片）自然尺寸正确、`object-fit: contain` 不变形；透明 PNG 保留 alpha；GIF 实际播放（页面截图像素变化）；缺图回退稳定；树中当前文件始终是唯一 `aria-current` 且祖先标记正确。
-5. 灯箱：点击打开、Esc / 关闭按钮 / 点击背景关闭、关闭后焦点回到图片按钮、图片按原始宽高比完整适配视口（1440 与 390）；通过树选中对应丢法。
-6. 深链：从真实树点击得到 hash；新标签页打开 + 刷新恢复，且**只展开活动路径**；`hashchange` 切换会展开目标路径并**保留已打开的其他分支**；不存在/过期/未知道具的 hash 回退到第一条并规范化 hash（仅展开第一条路径）。
-7. 空库：树只显示 `—` 占位（无任何 map/side/utility/file 行）、右侧 `暂无道具`、旧扁平导航不存在、无破版、后台入口本地可见、1440/390 截图。
-8. 移动端 390：树初始只展开活动路径；`.nav` 封顶 400px 且内部滚动；点最后一张地图时自动滚动只发生在 `.nav`（页面 `scrollY` 保持 0）；四层点击；长文本/长名称/特殊字符/竖图/缺图全部无横向溢出、可滚动阅读。
-9. GitHub Pages 子路径模拟：用静态服务器把临时 `docs/` 挂在 `/CSUtility/`，并用 `--host-resolver-rules` 把 `wkk66d.github.io` 映射到本机（非 localhost 主机）——验证数据/图片/样式/脚本都从 `/CSUtility/` 相对路径加载、深链与刷新可用、缺图回退可用、**「道具池管理」入口在 GitHub Pages 主机上隐藏**。
+3. **语义图标**：地图行 `.tree-map-icon` + `data-icon="map"`（无通用文件夹图标；活动祖先橙色 `rgb(240,106,59)`，空闲米色）；CT 行 `.tree-side-icon--ct` + `data-icon="shield"` + `#icon-shield`（始终 CT 蓝 `rgb(124,179,255)`）；T 行 `.tree-side-icon--t` + `data-icon="crosshair"` + `#icon-crosshair`（始终 T 琥珀 `rgb(255,178,92)`）；道具名文件夹 `.tree-folder-icon--closed/--open` + `data-icon="folder"`（活动祖先橙、空闲米色、展开/折叠图标切换）；丢法 `.tree-file-icon` + `data-icon="file"`（当前橙色、非当前米色）；每行仅一种图标族；语义图标 18px、chevron 16px；活动祖先的 chevron/引导线橙色而标签米色；侧栏语义色不因激活而改变。
+4. **详情单列布局**：DOM 与视觉均为 `01 文字补充` 在上、`02 图片示意` 在下；`.detail-grid` 为 flex column（无 grid 两栏）；文字面板 top < 图片面板 top 且不重叠、同左缘同宽；`.detail max-width:1120px`（1440/1920 达到 1120）；`.profile-text max-width:42em`；图片框/兜底框/card 16:9（ratio≈1.778）；`object-fit: contain`：宽图上下留白、竖图/方图左右留白、3:2 图左右留白，均完整不裁切不变形；缺图兜底 16:9；灯箱保持图片**自然比例**（竖图 5:12、宽图 3.2:1，不是 16:9）。
+5. 6 个视口：1440×900、1280×800、1024×768、768×1024、390×844、1920×1080 —— 侧栏 `clamp(260px, 18vw, 360px)`：**1440/1280/1024 = 260px，1920 ≈ 345.6px（18vw）**；**所有视口均为单列**（文字在上图片在下），无两栏；各视口均验证 16:9 图片框/卡片、`detail ≤1120px`、文字 42em、无横向溢出；≤900 顶栏式布局且 `.nav` 高度封顶 `min(48vh, 400px)` 内部滚动；品牌与本地后台入口固定在视口内；所有可见文字 ≥16px。
+6. 20 条夹具全部逐条渲染：超长中英文地图/道具/丢法名、1115 字多段长文本（空行/Tab/长 URL/长 token）、`<script>`/`<b>`/`& < > " '` 原样显示且不注入、emoji/日文、极短文本；11 张图（宽/竖/方/透明/WebP/GIF/大图/卡片）自然尺寸正确、16:9 框内 `contain` 不变形；透明 PNG 保留 alpha；GIF 实际播放（页面截图像素变化）；缺图回退稳定；树中当前文件始终是唯一 `aria-current` 且祖先标记正确；每条都校验单列顺序与 16:9 框。
+7. 灯箱：点击打开、Esc / 关闭按钮 / 点击背景关闭、关闭后焦点回到图片按钮、图片按**原始宽高比**完整适配视口（1440 与 390；与页面 16:9 框无关）；通过树选中对应丢法。
+8. 深链：从真实树点击得到 hash；新标签页打开 + 刷新恢复，且**只展开活动路径**；`hashchange` 切换会展开目标路径并**保留已打开的其他分支**；不存在/过期/未知道具的 hash 回退到第一条并规范化 hash（仅展开第一条路径）。
+9. 空库：树只显示 `—` 占位（无任何 map/side/utility/file 行）、右侧 `暂无道具`、旧扁平导航不存在、无破版、后台入口本地可见、1440/390 截图。
+10. 移动端 390：树初始只展开活动路径；`.nav` 封顶 400px 且内部滚动；点最后一张地图时自动滚动只发生在 `.nav`（页面 `scrollY` 保持 0）；四层点击；长文本/长名称/特殊字符/竖图/缺图全部无横向溢出、可滚动阅读；16:9 框与文字在上布局保持。
+11. GitHub Pages 子路径模拟：用静态服务器把临时 `docs/` 挂在 `/CSUtility/`，并用 `--host-resolver-rules` 把 `wkk66d.github.io` 映射到本机（非 localhost 主机）——验证数据/图片/样式/脚本都从 `/CSUtility/` 相对路径加载、深链与刷新可用、缺图回退可用、**「道具池管理」入口在 GitHub Pages 主机上隐藏**。
 
 ### `admin.test.mjs`（管理后台）
 
@@ -69,6 +71,8 @@ npm run test:ui
 ## 截图（`qa-artifacts/`，git-ignored）
 
 - `site-populated-1440.png`、`site-dust2-1440.png`、`site-missing-image-1440.png`、`site-long-names-1440.png`、`site-special-chars-1440.png`、`site-sidebar-bottom-1440.png`
+- 详情单列/16:9：`site-detail-layout-1440.png`、`site-detail-layout-image-1440.png`、`site-detail-image-1440.png`、`site-detail-wide-1440.png`、`site-detail-tall-1440.png`、`site-detail-fallback-1440.png`
+- 语义图标：`site-tree-icons-1440.png`
 - 文件夹树：`site-tree-collapsed-ancestor-1440.png`、`site-tree-collapsed-map-1440.png`、`site-tree-keyboard-1440.png`、`site-tree-*.png`
 - `site-viewport-{width}x{height}.png`（6 个视口）、`site-mobile-full-390.png`
 - `site-img-*.png`（宽/竖/方/透明/WebP/GIF/大图/缺图/长文本/特殊字符/空白/短文本/长名称）、`site-lightbox-*.png`

@@ -153,14 +153,61 @@ function expectItem(state, item, label, { pathOpen = true } = {}) {
   assert.equal(state.utility, item.utility, `${label}: H1 utility name`);
   assert.equal(state.throwName, item.throwName, `${label}: throw name`);
   assert.equal(state.profileText, item.text, `${label}: text supplement must render verbatim`);
-  assert.deepEqual(state.sections, ['图片示意', '文字补充'], `${label}: exactly two sections`);
+  // --- single column: 01 文字补充 above 02 图片示意 ---
+  assert.deepEqual(state.sections, ['文字补充', '图片示意'], `${label}: exactly two sections, 文字补充 first then 图片示意`);
   assert.equal(state.sectionCount, 2, `${label}: exactly two <section> elements inside the profile`);
+  assert.deepEqual(state.sectionMeta.map((meta) => meta.name), ['文字补充', '图片示意'], `${label}: section labels exact and ordered`);
+  assert.deepEqual(state.sectionMeta.map((meta) => meta.index), ['01', '02'], `${label}: section indexes 01 then 02`);
+  assert.deepEqual(state.sectionLabels, ['01 文字补充', '02 图片示意'], `${label}: visible section headings`);
+  const dl = state.detailLayout;
+  assert.ok(dl, `${label}: detail layout snapshot`);
+  assert.equal(dl.gridDisplay, 'flex', `${label}: detail body is a flex column (no two-column grid)`);
+  assert.equal(dl.flexDirection, 'column', `${label}: detail body stacks vertically`);
+  assert.equal(dl.gridTemplateColumns, 'none', `${label}: no grid columns`);
+  assert.deepEqual(dl.domOrder, ['panel--text', 'panel--image'], `${label}: DOM order text panel then image panel`);
+  assert.ok(dl.textPanel.top < dl.imagePanel.top, `${label}: 文字补充 panel above 图片示意 panel`);
+  assert.ok(dl.textPanel.bottom <= dl.imagePanel.top + 1, `${label}: text panel ends above the image panel`);
+  assert.ok(Math.abs(dl.textPanel.left - dl.imagePanel.left) <= 1, `${label}: single column — both panels share the left edge`);
+  assert.ok(Math.abs(dl.textPanel.width - dl.imagePanel.width) <= 2, `${label}: single column — both panels share the width`);
+  assert.ok(dl.imageSection.top > dl.textSection.top, `${label}: 02 图片示意 heading sits below 01 文字补充 heading`);
+  // --- 16:9 image frame + contain (no crop / no distortion) ---
+  const ar16x9 = 16 / 9;
+  const rectRatio = (rect) => rect.width / rect.height;
+  if (item.image && item.image.endsWith('missing.png')) {
+    assert.equal(state.fallback.hidden, false, `${label}: missing image fallback visible`);
+    assert.ok(state.fallback.rect.width > 0 && state.fallback.rect.height > 0, `${label}: fallback has a frame`);
+    assert.ok(Math.abs(rectRatio(state.fallback.rect) - ar16x9) <= 0.035, `${label}: missing-image fallback frame is 16:9 (${rectRatio(state.fallback.rect).toFixed(3)})`);
+    assert.ok(Math.abs(rectRatio(dl.imageCard) - ar16x9) <= 0.035, `${label}: fallback image card is 16:9 (${rectRatio(dl.imageCard).toFixed(3)})`);
+  } else if (state.image && state.image.naturalWidth > 0) {
+    assert.ok(state.image.buttonRect && state.image.buttonRect.width > 0, `${label}: image button frame measured`);
+    assert.ok(Math.abs(rectRatio(state.image.buttonRect) - ar16x9) <= 0.02, `${label}: image frame is 16:9 (${rectRatio(state.image.buttonRect).toFixed(3)})`);
+    assert.ok(Math.abs(rectRatio(dl.imageCard) - ar16x9) <= 0.035, `${label}: image card is 16:9 (${rectRatio(dl.imageCard).toFixed(3)})`);
+    assert.equal(state.image.objectFit, 'contain', `${label}: image object-fit contain`);
+    // object-fit: contain math — the rendered content is fully inside the 16:9 frame, aspect preserved, touching one axis.
+    const fw = state.image.buttonRect.width;
+    const fh = state.image.buttonRect.height;
+    const nw = state.image.naturalWidth;
+    const nh = state.image.naturalHeight;
+    const scale = Math.min(fw / nw, fh / nh);
+    const shownW = nw * scale;
+    const shownH = nh * scale;
+    assert.ok(shownW <= fw + 1 && shownH <= fh + 1, `${label}: image content fully visible inside 16:9 frame (no crop)`);
+    assert.ok(Math.abs(shownW / shownH - nw / nh) < 0.01, `${label}: contain keeps natural aspect (no distortion)`);
+    assert.ok(shownW >= fw - 1 || shownH >= fh - 1, `${label}: contained image touches one frame axis`);
+    // The <img> element fills the 16:9 button box; object-fit contain letterboxes tall/wide/square images.
+    assert.ok(Math.abs(state.image.rect.width - fw) <= 1.5 && Math.abs(state.image.rect.height - fh) <= 1.5, `${label}: img element fills the 16:9 frame`);
+  }
   assert.equal(state.tree.current.length, 1, `${label}: exactly one active tree file (aria-current)`);
   assert.deepEqual(state.tree.current[0], expectedPath, `${label}: active file path`);
   assert.deepEqual(state.tree.ancestors, expectedAncestors, `${label}: active-path folders carry data-active-ancestor`);
   const currentRow = state.tree.currentRow;
   assert.ok(currentRow, `${label}: current row present`);
   assert.equal(currentRow.fileIcon, true, `${label}: active leaf is a file row with a file icon`);
+  assert.equal(currentRow.dataIcon, 'file', `${label}: active leaf data-icon=file`);
+  assert.equal(currentRow.mapIcon, false, `${label}: file rows have no map icon`);
+  assert.equal(currentRow.sideIcon, false, `${label}: file rows have no side icon`);
+  assert.equal(currentRow.folderIcon, false, `${label}: file rows have no folder icon`);
+  assert.equal(currentRow.chevron, false, `${label}: file rows have no chevron`);
   if (pathOpen) {
     assert.equal(currentRow.visible, true, `${label}: active file must be visible (its path is expanded)`);
     for (const folderPath of expectedAncestors) {
@@ -170,7 +217,22 @@ function expectItem(state, item, label, { pathOpen = true } = {}) {
       assert.equal(folderRow.ancestor, true, `${label}: active folder marked as ancestor ${treePathKey(folderPath)}`);
       assert.equal(folderRow.ancestorClass, true, `${label}: active folder has .is-ancestor ${treePathKey(folderPath)}`);
       assert.equal(folderRow.chevron, true, `${label}: folder has a chevron ${treePathKey(folderPath)}`);
-      assert.equal(folderRow.folderIcon, true, `${label}: folder has a folder icon ${treePathKey(folderPath)}`);
+      if (folderRow.kind === 'map') {
+        assert.equal(folderRow.mapIcon, true, `${label}: map folder uses the map icon`);
+        assert.equal(folderRow.dataIcon, 'map');
+        assert.equal(folderRow.folderIcon, false, `${label}: map folder has no generic folder icon`);
+        assert.equal(folderRow.sideIcon, false);
+      } else if (folderRow.kind === 'side') {
+        assert.equal(folderRow.sideIcon, true, `${label}: side folder uses the side icon`);
+        assert.equal(folderRow.dataIcon, folderRow.label === 'CT' ? 'shield' : 'crosshair');
+        assert.equal(folderRow.folderIcon, false, `${label}: side folder has no generic folder icon`);
+        assert.equal(folderRow.mapIcon, false);
+      } else {
+        assert.equal(folderRow.folderIcon, true, `${label}: utility folder uses the folder icon`);
+        assert.equal(folderRow.dataIcon, 'folder');
+        assert.equal(folderRow.mapIcon, false);
+        assert.equal(folderRow.sideIcon, false);
+      }
     }
   } else {
     assert.equal(currentRow.visible, false, `${label}: active file is hidden while an ancestor is collapsed`);
@@ -241,16 +303,56 @@ test('site: folder tree structure, initial active path only, expand→first leaf
       if (row.kind === 'file') {
         assert.equal(row.expanded, null, 'files have no aria-expanded');
         assert.equal(row.chevron, false, 'files have no chevron');
+        assert.equal(row.mapIcon, false, 'files have no map icon');
+        assert.equal(row.sideIcon, false, 'files have no side icon');
         assert.equal(row.folderIcon, false, 'files have no folder icon');
         assert.equal(row.fileIcon, true, 'files have a file icon');
+        assert.equal(row.dataIcon, 'file', 'file rows declare data-icon="file"');
+        assert.equal(row.icons.file.href, '#icon-file', 'file rows reference the file symbol');
+        assert.equal(row.icons.file.width, 18, 'file icon is 18px wide');
+        assert.equal(row.icons.file.height, 18, 'file icon is 18px tall');
         assert.equal(row.hasAriaControls, false, 'files do not control a group');
       } else {
         assert.equal(row.expanded === true || row.expanded === false, true, 'folders expose aria-expanded');
         assert.equal(row.chevron, true, 'folders have a chevron');
-        assert.equal(row.folderIcon, true, 'folders have a folder icon');
+        assert.equal(row.icons.chevron.width, 16, 'folder chevron is 16px');
+        assert.equal(row.icons.chevron.height, 16, 'folder chevron is 16px');
         assert.equal(row.fileIcon, false, 'folders have no file icon');
         assert.equal(row.hasAriaControls, true, 'folders expose aria-controls');
         assert.equal(row.groupHidden, row.expanded === false, 'aria-expanded matches the hidden state of the group');
+        if (row.kind === 'map') {
+          assert.equal(row.mapIcon, true, 'map folders use the folded-map icon');
+          assert.equal(row.sideIcon, false, 'map folders have no side icon');
+          assert.equal(row.folderIcon, false, 'map folders have no generic folder icon');
+          assert.equal(row.dataIcon, 'map', 'map rows declare data-icon="map"');
+          assert.equal(row.icons.map.href, '#icon-map', 'map rows reference the map symbol');
+          assert.equal(row.icons.map.width, 18, 'map icon is 18px');
+          assert.equal(row.icons.map.height, 18, 'map icon is 18px');
+        } else if (row.kind === 'side') {
+          assert.equal(row.mapIcon, false, 'side folders have no map icon');
+          assert.equal(row.sideIcon, true, 'side folders use the side icon');
+          assert.equal(row.folderIcon, false, 'side folders have no generic folder icon');
+          const isCT = row.label === 'CT';
+          assert.equal(row.dataIcon, isCT ? 'shield' : 'crosshair', 'CT uses shield, T uses crosshair');
+          assert.equal(row.icons.side.href, isCT ? '#icon-shield' : '#icon-crosshair', 'side icon symbol');
+          assert.equal(row.icons.side.width, 18, 'side icon is 18px');
+          assert.equal(row.icons.side.height, 18, 'side icon is 18px');
+          assert.match(row.sideClass, isCT ? /tree-side-icon--ct/ : /tree-side-icon--t/, 'side icon semantic class');
+        } else {
+          assert.equal(row.mapIcon, false, 'utility folders have no map icon');
+          assert.equal(row.sideIcon, false, 'utility folders have no side icon');
+          assert.equal(row.folderIcon, true, 'utility folders use the generic folder icon');
+          assert.equal(row.dataIcon, 'folder', 'utility rows declare data-icon="folder"');
+          assert.equal(row.icons.folderClosed.href, '#icon-folder-closed', 'utility closed folder symbol');
+          assert.equal(row.icons.folderOpen.href, '#icon-folder-open', 'utility open folder symbol');
+          assert.equal(row.icons.folderClosed.width, 18, 'folder icon is 18px');
+          assert.equal(row.icons.folderClosed.height, 18, 'folder icon is 18px');
+          // exactly one of the closed/open folder icons is displayed for the current state.
+          const closedDisplayed = row.icons.folderClosed.display !== 'none';
+          const openDisplayed = row.icons.folderOpen.display !== 'none';
+          assert.notEqual(closedDisplayed, openDisplayed, 'exactly one folder icon (closed/open) is displayed');
+          assert.equal(openDisplayed, row.expanded, 'open folder icon shown only while expanded');
+        }
       }
     }
 
@@ -710,9 +812,413 @@ test('site: tree keyboard (Enter/Space/Tab), focus retention, DOM identity, mult
 });
 
 /* ========================================================================== */
-/* 2. Responsive: 260px/18vw tree sidebar, two columns at 1440/1280, mobile nav cap, no overflow, >=16px text */
+/* 1c. Semantic tree icons: map / shield / crosshair / folder / file + colors   */
 /* ========================================================================== */
-test('site: responsive layout across 6 viewports — narrower 260px/18vw tree sidebar, two columns at 1440/1280, mobile cap, no overflow, >=16px text', async () => {
+
+const C = {
+  orange: 'rgb(240, 106, 59)',
+  ctBlue: 'rgb(124, 179, 255)',
+  tAmber: 'rgb(255, 178, 92)',
+  mapIdle: 'rgba(243, 239, 231, 0.58)',
+  mapOpenIdle: 'rgba(243, 239, 231, 0.86)',
+  folderIdle: 'rgba(243, 239, 231, 0.56)',
+  folderOpenIdle: 'rgba(243, 239, 231, 0.86)',
+  fileIdle: 'rgba(243, 239, 231, 0.5)',
+  fileRowIdle: 'rgba(243, 239, 231, 0.78)',
+  rowIdle: 'rgba(243, 239, 231, 0.82)',
+  labelAncestor: 'rgba(243, 239, 231, 0.96)',
+  guideIdle: 'rgba(243, 239, 231, 0.13)',
+  guideActive: 'rgba(240, 106, 59, 0.42)',
+  chevronIdle: 'rgba(243, 239, 231, 0.44)',
+  chevronOpen: 'rgba(243, 239, 231, 0.74)',
+};
+
+test('site: semantic tree icons — map icon, CT shield blue, T crosshair amber, utility folder, file; active/orange states', async () => {
+  const { context, page, errors } = await openPage(browser, { viewport: { width: 1440, height: 900 } });
+  const rowAt = (path) => getTreeRow(page, path);
+
+  try {
+    await gotoSite(page, base);
+    await waitForSelection(page, items[0]);
+
+    // --- initial: Mirage → CT → A点回防烟 → 警家丢法 active ---
+    const mirage = await rowAt(mapTreePath('Mirage'));
+    assert.equal(mirage.dataIcon, 'map');
+    assert.deepEqual(
+      { map: mirage.mapIcon, side: mirage.sideIcon, folder: mirage.folderIcon, file: mirage.fileIcon },
+      { map: true, side: false, folder: false, file: false },
+      'map rows: map icon only (no folder/side/file)'
+    );
+    assert.equal(mirage.icons.map.href, '#icon-map');
+    assert.equal(mirage.icons.map.color, C.orange, 'active-ancestor map icon is orange');
+    assert.equal(mirage.icons.map.width, 18);
+    assert.equal(mirage.icons.map.height, 18);
+    assert.equal(mirage.icons.chevron.color, C.orange, 'active-ancestor map chevron is orange');
+    assert.equal(mirage.icons.chevron.width, 16);
+    assert.equal(mirage.labelColor, C.labelAncestor, 'active-ancestor label stays cream (not orange text)');
+
+    const inferno = await rowAt(mapTreePath('Inferno'));
+    assert.equal(inferno.icons.map.color, C.mapIdle, 'idle collapsed map icon is cream');
+    assert.equal(inferno.icons.chevron.color, C.chevronIdle, 'idle map chevron is cream');
+    assert.equal(inferno.labelColor, C.rowIdle);
+    assert.equal(inferno.dataIcon, 'map');
+    assert.equal(inferno.folderIcon, false);
+
+    const ct = await rowAt(sideTreePath('Mirage', 'CT'));
+    assert.equal(ct.dataIcon, 'shield', 'CT side uses shield');
+    assert.equal(ct.icons.side.href, '#icon-shield');
+    assert.equal(ct.icons.side.color, C.ctBlue, 'CT shield stays CT blue even as the active ancestor');
+    assert.match(ct.sideClass, /tree-side-icon--ct/);
+    assert.equal(ct.sideIcon, true);
+    assert.equal(ct.folderIcon, false, 'side rows have no generic folder icon');
+    assert.equal(ct.mapIcon, false);
+    assert.equal(ct.icons.side.width, 18);
+    assert.equal(ct.icons.side.height, 18);
+    assert.equal(ct.icons.chevron.color, C.orange, 'active-ancestor side chevron is orange');
+    assert.equal(ct.labelColor, C.labelAncestor, 'active-ancestor side label stays cream');
+    assert.equal(ct.guideActive, true, 'active path guide is highlighted');
+    assert.equal(ct.guideColor, C.guideActive, 'active path guide color');
+
+    const t = await rowAt(sideTreePath('Mirage', 'T'));
+    assert.equal(t.dataIcon, 'crosshair', 'T side uses crosshair');
+    assert.equal(t.icons.side.href, '#icon-crosshair');
+    assert.equal(t.icons.side.color, C.tAmber, 'T crosshair stays T amber');
+    assert.match(t.sideClass, /tree-side-icon--t/);
+    assert.equal(t.folderIcon, false);
+    assert.equal(t.icons.chevron.color, C.chevronIdle, 'collapsed non-ancestor T side chevron is cream');
+    assert.equal(t.labelColor, C.rowIdle);
+
+    const util = await rowAt(utilityTreePath('Mirage', 'CT', 'A点回防烟'));
+    assert.equal(util.dataIcon, 'folder', 'utility folders keep the generic folder icon');
+    assert.equal(util.folderIcon, true);
+    assert.equal(util.mapIcon, false);
+    assert.equal(util.sideIcon, false);
+    assert.equal(util.icons.folderOpen.href, '#icon-folder-open');
+    assert.equal(util.icons.folderClosed.href, '#icon-folder-closed');
+    assert.notEqual(util.icons.folderOpen.display, 'none', 'expanded utility shows the open-folder icon');
+    assert.equal(util.icons.folderClosed.display, 'none', 'expanded utility hides the closed-folder icon');
+    assert.equal(util.icons.folderOpen.color, C.orange, 'active-ancestor utility folder icon is orange');
+    assert.equal(util.icons.folderOpen.width, 18);
+    assert.equal(util.icons.folderOpen.height, 18);
+    assert.equal(util.icons.chevron.color, C.orange);
+    assert.equal(util.labelColor, C.labelAncestor);
+
+    const file = await rowAt(itemTreePath(items[0]));
+    assert.equal(file.dataIcon, 'file', 'throw rows declare data-icon="file"');
+    assert.equal(file.fileIcon, true);
+    assert.equal(file.fileIcon && file.folderIcon, false);
+    assert.equal(file.icons.file.href, '#icon-file');
+    assert.equal(file.icons.file.color, C.orange, 'active file icon is orange');
+    assert.equal(file.icons.file.width, 18);
+    assert.equal(file.icons.file.height, 18);
+    assert.equal(file.labelColor, C.orange, 'active file label is orange');
+    assert.equal(file.chevron, false);
+    assert.equal(file.guideActive, true);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.tree-row .tree-folder-icon').length) > 0, true);
+
+    // --- T side active on Mirage: crosshair stays amber (never recolored), chevron orange ---
+    await clickTreeRow(page, sideTreePath('Mirage', 'T'));
+    await waitForSelection(page, itemById.get('mirage-t-a-ct-a-ramp'));
+    const tActive = await rowAt(sideTreePath('Mirage', 'T'));
+    assert.equal(tActive.icons.side.color, C.tAmber, 'active T crosshair stays amber');
+    assert.equal(tActive.icons.chevron.color, C.orange, 'active T side chevron turns orange');
+    assert.equal(tActive.labelColor, C.labelAncestor);
+    const ctInactive = await rowAt(sideTreePath('Mirage', 'CT'));
+    assert.equal(ctInactive.icons.side.color, C.ctBlue, 'inactive CT shield stays blue');
+    assert.equal(ctInactive.icons.chevron.color, C.chevronOpen, 'expanded non-ancestor side chevron is cream');
+    assert.equal(ctInactive.labelColor, C.rowIdle);
+    assert.equal(ctInactive.ancestor, false);
+
+    // --- open Inferno T, then select Dust2: active vs idle vs expanded-non-ancestor states ---
+    await clickTreeRow(page, mapTreePath('Inferno'));
+    await waitForSelection(page, itemById.get('inferno-ct-a-retake-ct'));
+    await clickTreeRow(page, sideTreePath('Inferno', 'T'));
+    await waitForSelection(page, itemById.get('inferno-t-b-banana-banana'));
+    await clickTreeRow(page, mapTreePath('Dust2'));
+    await waitForSelection(page, itemById.get('dust2-t-a-cross-long'));
+
+    const dust2 = await rowAt(mapTreePath('Dust2'));
+    assert.equal(dust2.icons.map.color, C.orange, 'active map icon orange');
+    assert.equal(dust2.icons.chevron.color, C.orange);
+    assert.equal(dust2.dataIcon, 'map');
+    const dust2T = await rowAt(sideTreePath('Dust2', 'T'));
+    assert.equal(dust2T.icons.side.color, C.tAmber, 'active Dust2 T crosshair stays amber');
+    assert.equal(dust2T.icons.chevron.color, C.orange);
+    assert.equal(dust2T.labelColor, C.labelAncestor);
+    assert.equal(dust2T.guideColor, C.guideActive);
+    // two utilities under Dust2 T: first active (ancestor), second idle (collapsed)
+    const dust2UtilActive = await rowAt(utilityTreePath('Dust2', 'T', 'A点过点烟'));
+    assert.equal(dust2UtilActive.icons.folderOpen.color, C.orange);
+    assert.equal(dust2UtilActive.icons.chevron.color, C.orange);
+    const dust2UtilIdle = await rowAt(utilityTreePath('Dust2', 'T', '中路Xbox烟'));
+    assert.equal(dust2UtilIdle.dataIcon, 'folder');
+    assert.equal(dust2UtilIdle.icons.folderClosed.display !== 'none', true, 'collapsed utility shows closed folder icon');
+    assert.equal(dust2UtilIdle.icons.folderOpen.display, 'none');
+    assert.equal(dust2UtilIdle.icons.folderClosed.color, C.folderIdle, 'idle utility folder icon is cream');
+    assert.equal(dust2UtilIdle.icons.chevron.color, C.chevronIdle);
+    assert.equal(dust2UtilIdle.labelColor, C.rowIdle);
+    assert.equal(dust2UtilIdle.ancestor, false);
+    // active vs inactive files within the same open utility
+    const activeFile = await rowAt(itemTreePath(itemById.get('dust2-t-a-cross-long')));
+    const idleFile = await rowAt(itemTreePath(itemById.get('dust2-t-a-cross-short')));
+    assert.equal(activeFile.icons.file.color, C.orange);
+    assert.equal(activeFile.current, true);
+    assert.equal(idleFile.current, false);
+    assert.equal(idleFile.dataIcon, 'file');
+    assert.equal(idleFile.icons.file.color, C.fileIdle, 'inactive file icon is cream, not orange');
+    assert.equal(idleFile.labelColor, C.fileRowIdle, 'inactive file label is cream, not orange');
+    assert.equal(idleFile.fileIcon, true);
+    assert.equal(idleFile.folderIcon, false);
+    // expanded-but-not-ancestor map (Inferno) and its open branches keep semantic icons and cream/open states
+    const infernoOpen = await rowAt(mapTreePath('Inferno'));
+    assert.equal(infernoOpen.expanded, true);
+    assert.equal(infernoOpen.ancestor, false);
+    assert.equal(infernoOpen.icons.map.color, C.mapOpenIdle, 'expanded non-ancestor map icon is cream');
+    assert.equal(infernoOpen.icons.chevron.color, C.chevronOpen);
+    assert.equal(infernoOpen.labelColor, C.rowIdle);
+    const infernoTOpen = await rowAt(sideTreePath('Inferno', 'T'));
+    assert.equal(infernoTOpen.ancestor, false);
+    assert.equal(infernoTOpen.icons.side.color, C.tAmber, 'non-ancestor expanded T crosshair stays amber');
+    assert.equal(infernoTOpen.icons.chevron.color, C.chevronOpen);
+    const infernoUtilOpen = await rowAt(utilityTreePath('Inferno', 'T', 'B点香蕉烟'));
+    assert.equal(infernoUtilOpen.ancestor, false);
+    assert.equal(infernoUtilOpen.icons.folderOpen.display !== 'none', true, 'open non-ancestor utility shows open folder');
+    assert.equal(infernoUtilOpen.icons.folderOpen.color, C.folderOpenIdle, 'open non-ancestor folder icon is cream');
+    assert.equal(infernoUtilOpen.icons.chevron.color, C.chevronOpen);
+    assert.equal(infernoUtilOpen.guideActive, false, 'non-ancestor group guide is not highlighted');
+    assert.equal(infernoUtilOpen.guideColor, C.guideIdle, 'non-ancestor guide is dim cream');
+    // idle root map icon
+    const nuke = await rowAt(mapTreePath('Nuke'));
+    assert.equal(nuke.icons.map.color, C.mapIdle);
+    assert.equal(nuke.icons.chevron.color, C.chevronIdle);
+
+    // --- global icon invariants: 18px semantic icons, 16px chevrons, exactly one icon family per row ---
+    const all = await getTreeState(page);
+    for (const row of all.rows) {
+      const families = [row.mapIcon, row.sideIcon, row.folderIcon, row.fileIcon].filter(Boolean).length;
+      assert.equal(families, 1, `exactly one icon family per row (${row.kind} ${row.label.slice(0, 16)})`);
+      if (row.kind === 'map') {
+        assert.equal(row.icons.map.width, 18);
+        assert.equal(row.icons.map.height, 18);
+        assert.equal(row.folderIcon, false);
+        assert.equal(row.sideIcon, false);
+      } else if (row.kind === 'side') {
+        assert.equal(row.icons.side.width, 18);
+        assert.equal(row.icons.side.height, 18);
+        assert.equal(row.folderIcon, false);
+        assert.equal(row.mapIcon, false);
+        assert.equal(row.icons.side.color, row.label === 'CT' ? C.ctBlue : C.tAmber, `side icon keeps semantic color (${row.label})`);
+      } else if (row.kind === 'utility') {
+        assert.equal(row.icons.folderClosed.width, 18);
+        assert.equal(row.icons.folderClosed.height, 18);
+        assert.equal(row.mapIcon, false);
+        assert.equal(row.sideIcon, false);
+        assert.equal(row.fileIcon, false);
+      } else {
+        assert.equal(row.icons.file.width, 18);
+        assert.equal(row.icons.file.height, 18);
+        assert.equal(row.mapIcon, false);
+        assert.equal(row.sideIcon, false);
+        assert.equal(row.folderIcon, false);
+      }
+      if (row.kind !== 'file') {
+        assert.equal(row.chevron, true, 'every folder keeps its chevron');
+        assert.equal(row.icons.chevron.width, 16);
+        assert.equal(row.icons.chevron.height, 16);
+      }
+    }
+    await assertNoHorizontalOverflow(page, 'site tree icons 1440');
+    await assertNoSmallText(page, 'site tree icons 1440');
+    await shot(page, 'site-tree-icons-1440.png');
+    assertCleanBrowserErrors(errors, { label: 'site tree icons' });
+  } catch (err) {
+    console.error('Browser errors at failure:\n', formatErrors(errors));
+    throw err;
+  } finally {
+    await context.close();
+  }
+});
+
+/* ========================================================================== */
+/* 1d. Detail single column: 01 文字补充 above 02 图片示意, 16:9 frame, contain   */
+/* ========================================================================== */
+
+test('site: detail single column — 01 文字补充 above 02 图片示意, 16:9 frame with contain for wide/tall/square, fallback 16:9, lightbox natural', async () => {
+  const { context, page, errors } = await openPage(browser, { viewport: { width: 1440, height: 900 } });
+  const wide = itemById.get('mirage-ct-a-retake-ct');
+  const tall = itemById.get('mirage-t-a-ct-a-palace');
+  const square = itemById.get('mirage-t-a-ct-a-ramp');
+  const large = itemById.get('inferno-t-b-banana-apartments');
+  const transparent = itemById.get('mirage-t-window-t-spawn');
+  const gif = itemById.get('inferno-t-b-banana-banana');
+  const missing = itemById.get('nuke-ct-a-retake-missing-image');
+  const ar16x9 = 16 / 9;
+
+  function containMath(state, item, label) {
+    const fw = state.image.buttonRect.width;
+    const fh = state.image.buttonRect.height;
+    const nw = state.image.naturalWidth;
+    const nh = state.image.naturalHeight;
+    const scale = Math.min(fw / nw, fh / nh);
+    const shownW = nw * scale;
+    const shownH = nh * scale;
+    assert.ok(Math.abs(fw / fh - ar16x9) <= 0.02, `${label}: 16:9 frame (${(fw / fh).toFixed(3)})`);
+    assert.equal(state.image.objectFit, 'contain');
+    assert.ok(shownW <= fw + 1 && shownH <= fh + 1, `${label}: whole image visible inside the 16:9 frame (no crop)`);
+    assert.ok(Math.abs(shownW / shownH - nw / nh) < 0.01, `${label}: no distortion (aspect preserved)`);
+    assert.ok(Math.abs(state.image.rect.width - fw) <= 1.5 && Math.abs(state.image.rect.height - fh) <= 1.5, `${label}: img element fills the frame`);
+    return { fw, fh, nw, nh, shownW, shownH };
+  }
+
+  try {
+    await gotoSite(page, base);
+    await waitForSelection(page, wide);
+
+    // --- DOM order + visible order + labels ---
+    const order = await page.evaluate(() => {
+      const text = document.querySelector('.panel--text');
+      const image = document.querySelector('.panel--image');
+      const labels = [...document.querySelectorAll('.detail .section-label')].map((el) => el.innerText.replace(/\s+/g, ' ').trim());
+      const textIdx = labels.findIndex((label) => label.includes('文字补充'));
+      const imageIdx = labels.findIndex((label) => label.includes('图片示意'));
+      return {
+        textBeforeImage: Boolean(text.compareDocumentPosition(image) & Node.DOCUMENT_POSITION_FOLLOWING),
+        imagePanelFirst: Boolean(image.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING),
+        labels,
+        textIdx,
+        imageIdx,
+        textHeading: document.querySelector('#text-label').innerText.replace(/\s+/g, ' ').trim(),
+        imageHeading: document.querySelector('#image-label').innerText.replace(/\s+/g, ' ').trim(),
+        textHeadingNumber: document.querySelector('#text-label .section-index').textContent,
+        imageHeadingNumber: document.querySelector('#image-label .section-index').textContent,
+      };
+    });
+    assert.equal(order.textBeforeImage, true, 'text section comes before image section in the DOM');
+    assert.equal(order.imagePanelFirst, false, 'image section must NOT come first');
+    assert.deepEqual(order.labels, ['01 文字补充', '02 图片示意'], 'visible section order: 01 文字补充 then 02 图片示意');
+    assert.equal(order.textHeading, '01 文字补充');
+    assert.equal(order.imageHeading, '02 图片示意');
+    assert.equal(order.textHeadingNumber, '01');
+    assert.equal(order.imageHeadingNumber, '02');
+
+    const state = await getSiteState(page);
+    expectItem(state, wide, 'layout wide');
+    const dl = state.detailLayout;
+    assert.ok(dl.textPanel.top < dl.imagePanel.top, 'text panel above image panel');
+    assert.ok(dl.textPanel.bottom <= dl.imagePanel.top, 'no overlap between text and image panels');
+    assert.ok(dl.textPanel.left === dl.imagePanel.left && Math.abs(dl.textPanel.width - dl.imagePanel.width) <= 1, 'one full-width column');
+    assert.ok(Math.abs(dl.detailRect.width - 1120) <= 1, `1440: detail max-width 1120 (${dl.detailRect.width})`);
+    assert.ok(Math.abs(dl.imageCard.width - 999) <= 3, `1440: image card ~999px wide (${dl.imageCard.width.toFixed(1)})`);
+    assert.ok(Math.abs(dl.imageCard.height - 563) <= 4, `1440: image card ~563px tall (${dl.imageCard.height.toFixed(1)})`);
+    assert.ok(Math.abs(dl.imageCard.width - dl.imagePanel.width) <= 2, 'image fills the full column width');
+    const maxEm = 42 * Number.parseFloat(dl.profileTextFontSize);
+    assert.ok(Number.parseFloat(dl.profileTextMaxWidth) <= maxEm + 2, `profile-text max-width 42em (${dl.profileTextMaxWidth})`);
+    assert.ok(dl.profileText.width <= maxEm + 2, 'profile text capped at 42em');
+    assert.ok(dl.imageCard.top >= dl.textPanel.bottom, 'image card sits below the text block');
+    await resetScroll(page);
+    await shot(page, 'site-detail-layout-1440.png');
+    await page.evaluate(() => document.querySelector('.image-card')?.scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(180);
+    await shot(page, 'site-detail-layout-image-1440.png');
+    await resetScroll(page);
+
+    // --- wide 1600x500: width-limited contain (letterboxed vertically inside 16:9) ---
+    let m = containMath(state, wide, 'wide');
+    assert.ok(Math.abs(m.shownW - m.fw) <= 1.5, 'wide image fills the frame width');
+    assert.ok(m.shownH < m.fh - 20, 'wide 3.2:1 image is letterboxed vertically inside the 16:9 frame');
+    await page.evaluate(() => document.querySelector('.image-card')?.scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(180);
+    await shot(page, 'site-detail-wide-1440.png');
+    await resetScroll(page);
+
+    // --- tall 500x1200: height-limited contain (pillarboxed inside 16:9) ---
+    await selectTreeLeaf(page, tall);
+    let tallState = await getSiteState(page);
+    expectItem(tallState, tall, 'layout tall');
+    m = containMath(tallState, tall, 'tall');
+    assert.ok(Math.abs(m.shownH - m.fh) <= 1.5, 'tall image fills the frame height');
+    assert.ok(m.shownW < m.fw * 0.6, 'tall 5:12 image is pillarboxed inside the 16:9 frame');
+    await page.evaluate(() => document.querySelector('.image-card')?.scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(180);
+    await shot(page, 'site-detail-tall-1440.png');
+    await resetScroll(page);
+
+    // --- square 900x900: height-limited contain ---
+    await selectTreeLeaf(page, square);
+    let sqState = await getSiteState(page);
+    expectItem(sqState, square, 'layout square');
+    m = containMath(sqState, square, 'square');
+    assert.ok(Math.abs(m.shownH - m.fh) <= 1.5, 'square image fills the frame height');
+    assert.ok(m.shownW < m.fw * 0.75, 'square 1:1 image is pillarboxed inside the 16:9 frame');
+
+    // --- large 3000x2000 (3:2), transparent PNG, GIF (3:2): 16:9 frame + contain ---
+    await selectTreeLeaf(page, large);
+    let s = await getSiteState(page);
+    expectItem(s, large, 'layout large');
+    m = containMath(s, large, 'large');
+    assert.ok(Math.abs(m.shownH - m.fh) <= 1.5 && m.shownW < m.fw - 20, '3:2 large image is pillarboxed inside the 16:9 frame');
+    await selectTreeLeaf(page, transparent);
+    s = await getSiteState(page);
+    expectItem(s, transparent, 'layout transparent');
+    containMath(s, transparent, 'transparent');
+    await selectTreeLeaf(page, gif);
+    s = await getSiteState(page);
+    expectItem(s, gif, 'layout gif');
+    containMath(s, gif, 'gif');
+
+    // --- missing-image fallback: 16:9 frame in the same full column ---
+    await selectTreeLeaf(page, missing);
+    const missState = await getSiteState(page);
+    expectItem(missState, missing, 'layout fallback');
+    assert.equal(missState.fallback.hidden, false);
+    assert.equal(missState.fallback.buttonHidden, true);
+    assert.match(missState.fallback.text, /图片暂缺/);
+    assert.ok(Math.abs(missState.fallback.rect.width / missState.fallback.rect.height - ar16x9) <= 0.03, 'fallback frame is 16:9');
+    assert.ok(Math.abs(missState.fallback.rect.width - missState.detailLayout.imagePanel.width) <= 2, 'fallback fills the full column width');
+    assert.ok(Math.abs(missState.detailLayout.imageCard.width - 999) <= 3, '1440: fallback card ~999px wide');
+    assert.ok(Math.abs(missState.detailLayout.imageCard.height - 563) <= 4, '1440: fallback card ~563px tall');
+    await page.evaluate(() => document.querySelector('.image-card')?.scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(180);
+    await shot(page, 'site-detail-fallback-1440.png');
+    await resetScroll(page);
+
+    // --- lightbox keeps the NATURAL aspect ratio (not the 16:9 page frame) ---
+    await selectTreeLeaf(page, tall);
+    await openLightbox(page);
+    let lb = await getLightboxState(page);
+    assert.equal(lb.img.naturalWidth, 500);
+    assert.equal(lb.img.naturalHeight, 1200);
+    await assertLightboxFits(lb, 500, 1200, 'layout lightbox tall');
+    assert.ok(Math.abs(lb.img.rect.width / lb.img.rect.height - 500 / 1200) < 0.015, 'lightbox tall image keeps natural 5:12 aspect (not 16:9)');
+    assert.ok(lb.img.rect.width / lb.img.rect.height < 0.5, 'lightbox image is portrait');
+    await page.keyboard.press('Escape');
+    await assertLightboxClosedAndFocusReturned(page, 'layout lightbox tall Escape');
+
+    await selectTreeLeaf(page, wide);
+    await openLightbox(page);
+    lb = await getLightboxState(page);
+    assert.equal(lb.img.naturalWidth, 1600);
+    assert.equal(lb.img.naturalHeight, 500);
+    await assertLightboxFits(lb, 1600, 500, 'layout lightbox wide');
+    assert.ok(Math.abs(lb.img.rect.width / lb.img.rect.height - 1600 / 500) < 0.02, 'lightbox wide image keeps natural 3.2:1 aspect (not 16:9)');
+    await page.keyboard.press('Escape');
+    await assertLightboxClosedAndFocusReturned(page, 'layout lightbox wide Escape');
+
+    await assertNoHorizontalOverflow(page, 'site detail layout 1440');
+    await assertNoSmallText(page, 'site detail layout 1440');
+    assertCleanBrowserErrors(errors, { label: 'site detail layout', allowMissingImage: true });
+  } catch (err) {
+    console.error('Browser errors at failure:\n', formatErrors(errors));
+    throw err;
+  } finally {
+    await context.close();
+  }
+});
+
+/* ========================================================================== */
+/* 2. Responsive: 260px/18vw tree sidebar, single-column detail, mobile cap, no overflow, >=16px text */
+/* ========================================================================== */
+test('site: responsive layout across 6 viewports — 260px/18vw tree sidebar, single-column 01 text above 02 16:9 image, mobile cap, no overflow, >=16px text', async () => {
   const measured = {};
   for (const viewport of VIEWPORTS) {
     const tag = `${viewport.width}x${viewport.height}`;
@@ -731,7 +1237,18 @@ test('site: responsive layout across 6 viewports — narrower 260px/18vw tree si
           return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
         };
         const grid = document.querySelector('.detail-grid');
-        const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').filter((part) => part && part !== 'none');
+        const detailEl = document.querySelector('.detail');
+        const profileText = document.querySelector('.profile-text');
+        const imageButton = document.querySelector('.image-button');
+        const fallback = document.querySelector('.image-fallback');
+        const imageCard = document.querySelector('.image-card');
+        const ratio = (rect) => (rect && rect.height > 0 ? rect.width / rect.height : null);
+        const cardRect = rect('.image-card');
+        const buttonRect = rect('.image-button');
+        const fallbackRect = rect('.image-fallback');
+        const detailRect = rect('.detail');
+        const profileTextRect = rect('.profile-text');
+        const profileTextStyle = getComputedStyle(profileText);
         return {
           innerWidth: window.innerWidth,
           innerHeight: window.innerHeight,
@@ -743,13 +1260,26 @@ test('site: responsive layout across 6 viewports — narrower 260px/18vw tree si
           imagePanel: rect('.panel--image'),
           textPanel: rect('.panel--text'),
           imageCard: rect('.image-card'),
+          imageButton: buttonRect,
+          fallback: fallbackRect,
+          profileText: profileTextRect,
+          profileTextMaxWidth: profileTextStyle.maxWidth,
+          profileTextFontSize: profileTextStyle.fontSize,
+          detailMaxWidth: getComputedStyle(detailEl).maxWidth,
+          frameRatios: {
+            button: ratio(buttonRect),
+            card: ratio(cardRect),
+            fallback: ratio(fallbackRect),
+          },
           nav: rect('.nav'),
           tree: rect('.tree'),
           brand: rect('.brand'),
           foot: rect('.sidebar-foot'),
           admin: rect('.admin-link'),
-          cols,
           gridDisplay: getComputedStyle(grid).display,
+          flexDirection: getComputedStyle(grid).flexDirection,
+          gridTemplateColumns: getComputedStyle(grid).gridTemplateColumns,
+          sectionLabels: [...document.querySelectorAll('.detail .section-name')].map((el) => el.textContent),
           appDisplay: getComputedStyle(document.querySelector('.app')).display,
           sidebarOverflowY: getComputedStyle(document.querySelector('.sidebar')).overflowY,
           navOverflowY: getComputedStyle(document.querySelector('.nav')).overflowY,
@@ -816,19 +1346,35 @@ test('site: responsive layout across 6 viewports — narrower 260px/18vw tree si
         assert.ok(Math.abs(layout.sidebar.width / viewport.width - 0.18) <= 0.002, `${tag}: 1920 sidebar ratio ≈ 18%`);
       }
 
-      // --- two columns at 1440 & 1280; single column at ≤1024 ---
-      if (viewport.width === 1440 || viewport.width === 1280) {
-        assert.equal(layout.cols.length, 2, `${tag}: two-column detail grid (${layout.cols.join(' | ')})`);
-        assert.ok(layout.imagePanel && layout.textPanel, `${tag}: both panels exist`);
-        assert.ok(layout.imagePanel.left < layout.textPanel.left, `${tag}: image section is the left column`);
-        assert.ok(Math.abs(layout.imagePanel.top - layout.textPanel.top) <= 2, `${tag}: sections start on the same row`);
-        assert.ok(layout.textPanel.right <= viewport.width + 1, `${tag}: text column inside viewport`);
-        assert.ok(layout.imagePanel.width > 300, `${tag}: image column keeps useful width (${layout.imagePanel.width})`);
-        assert.ok(layout.textPanel.width > 200, `${tag}: text column keeps useful width (${layout.textPanel.width})`);
-      } else if (viewport.width <= 1024) {
-        assert.equal(layout.cols.length, 1, `${tag}: single-column detail grid (${layout.cols.join(' | ')})`);
-        assert.ok(layout.textPanel.top >= layout.imagePanel.bottom - 1, `${tag}: text section stacks below the image section`);
+      // --- single column at EVERY viewport: 01 文字补充 above 02 图片示意; 16:9 frame; detail max 1120 ---
+      assert.deepEqual(layout.sectionLabels, ['文字补充', '图片示意'], `${tag}: section order 文字补充 then 图片示意`);
+      assert.equal(layout.gridDisplay, 'flex', `${tag}: detail body is a flex column (no two-column grid)`);
+      assert.equal(layout.flexDirection, 'column', `${tag}: detail body stacks vertically`);
+      assert.equal(layout.gridTemplateColumns, 'none', `${tag}: no grid columns at any viewport`);
+      assert.ok(layout.textPanel && layout.imagePanel, `${tag}: both panels exist`);
+      assert.ok(layout.textPanel.top < layout.imagePanel.top, `${tag}: 文字补充 panel is ABOVE 图片示意 panel (${layout.textPanel.top} < ${layout.imagePanel.top})`);
+      assert.ok(layout.textPanel.bottom <= layout.imagePanel.top + 1, `${tag}: text panel ends above the image panel`);
+      assert.ok(Math.abs(layout.textPanel.left - layout.imagePanel.left) <= 1, `${tag}: both panels share the left edge`);
+      assert.ok(Math.abs(layout.textPanel.width - layout.imagePanel.width) <= 2, `${tag}: both panels share the full column width`);
+      assert.ok(layout.imagePanel.width > 300, `${tag}: image panel keeps useful width (${layout.imagePanel.width})`);
+      assert.ok(Math.abs(layout.imageCard.width - layout.imagePanel.width) <= 2, `${tag}: image card fills the full column width`);
+      assert.ok(layout.imagePanel.right <= viewport.width + 1, `${tag}: image panel inside viewport`);
+      // 16:9 frame (button / card / fallback) with contain.
+      const ar16x9 = 16 / 9;
+      assert.ok(Math.abs(layout.frameRatios.button - ar16x9) <= 0.02, `${tag}: image frame is 16:9 (${layout.frameRatios.button?.toFixed(3)})`);
+      assert.ok(Math.abs(layout.frameRatios.card - ar16x9) <= 0.035, `${tag}: image card is 16:9 (${layout.frameRatios.card?.toFixed(3)})`);
+      // detail max-width 1120px; at 1440/1920 it is reached, at narrower viewports it fills the content column.
+      assert.ok(layout.detail.width <= 1120 + 1, `${tag}: detail max-width 1120px (got ${layout.detail.width})`);
+      if (viewport.width === 1440 || viewport.width === 1920) {
+        assert.ok(Math.abs(layout.detail.width - 1120) <= 1, `${tag}: detail reaches its 1120px max-width (${layout.detail.width})`);
       }
+      // profile text max-width 42em, never wider than the image column.
+      const maxEmPx = 42 * Number.parseFloat(layout.profileTextFontSize);
+      assert.ok(Number.parseFloat(layout.profileTextMaxWidth) <= maxEmPx + 2, `${tag}: profile-text max-width is 42em (${layout.profileTextMaxWidth})`);
+      assert.ok(layout.profileText.width <= maxEmPx + 2, `${tag}: profile text capped at 42em (${layout.profileText.width})`);
+      assert.ok(layout.profileText.width <= layout.imagePanel.width + 1, `${tag}: profile text no wider than the image column`);
+      // The image card is below the text block (not beside it).
+      assert.ok(layout.imageCard.top >= layout.textPanel.bottom - 1, `${tag}: image card sits below the text panel`);
 
       // --- 768 / 390: sidebar becomes a dark top panel; .nav is capped and scrolls internally ---
       if (viewport.width <= 768) {
@@ -845,11 +1391,16 @@ test('site: responsive layout across 6 viewports — narrower 260px/18vw tree si
       }
 
       // --- the selected image stays inside its card and the viewport ---
-      assert.ok(Math.abs(layout.imageCard.width - layout.imagePanel.width) <= 2, `${tag}: image card fills the image column`);
       assert.ok(layout.imageCard.left >= 0 && layout.imageCard.right <= viewport.width + 1, `${tag}: image card inside viewport`);
 
       await resetScroll(page);
       await shot(page, `site-viewport-${tag}.png`);
+      if (viewport.width === 1440) {
+        await page.evaluate(() => document.querySelector('.image-card')?.scrollIntoView({ block: 'center' }));
+        await page.waitForTimeout(180);
+        await shot(page, 'site-detail-image-1440.png');
+        await resetScroll(page);
+      }
       if (viewport.width === 390) {
         await shot(page, 'site-mobile-full-390.png', { fullPage: true });
       }
@@ -1010,7 +1561,10 @@ test('site: all 20 fixture profiles render arbitrary text/images; 11 images corr
           return corners.map(([x, y]) => ctx.getImageData(x, y, 1, 1).data[3]);
         });
         assert.ok(alpha.some((value) => value === 0), `transparent PNG should keep alpha=0 corners, got ${alpha.join(',')}`);
+        await page.evaluate(() => document.querySelector('.image-card')?.scrollIntoView({ block: 'center' }));
+        await page.waitForTimeout(160);
         await shot(page, 'site-img-transparent-1440.png');
+        await resetScroll(page);
       } else if (item.id === 'inferno-t-b-banana-banana') {
         // The fixture GIF is a 3-frame animation (400 ms/frame, infinite loop).
         // Canvas drawImage only captures the first frame in Chrome, so sample
@@ -1026,9 +1580,15 @@ test('site: all 20 fixture profiles render arbitrary text/images; 11 images corr
           distinctFrames > 1,
           `animated GIF should advance frames in the page (3 frames, 400ms/frame); distinct screenshots=${distinctFrames}`
         );
+        await page.evaluate(() => document.querySelector('.image-card')?.scrollIntoView({ block: 'center' }));
+        await page.waitForTimeout(160);
         await shot(page, 'site-img-gif-1440.png');
+        await resetScroll(page);
       } else if (screenshotByItem[item.id] && !['ancient-ct-a-retake-long-text', 'unicode-ct-special-chars', 'unicode-t-whitespace-tabs', 'ancient-t-short-text', 'long-map-ct-long-names'].includes(item.id)) {
+        await page.evaluate(() => document.querySelector('.image-card')?.scrollIntoView({ block: 'center' }));
+        await page.waitForTimeout(160);
         await shot(page, screenshotByItem[item.id]);
+        await resetScroll(page);
       }
     }
 

@@ -384,6 +384,21 @@ export async function getTreeState(page) {
     const rows = [];
     for (const btn of document.querySelectorAll('.tree-row')) {
       const group = btn.getAttribute('aria-controls') ? document.getElementById(btn.getAttribute('aria-controls')) : null;
+      const iconOf = (selector) => {
+        const el = btn.querySelector(selector);
+        if (!el) return null;
+        const cs = getComputedStyle(el);
+        const use = el.querySelector('use');
+        return {
+          href: use?.getAttribute('href') ?? null,
+          color: cs.color,
+          width: Number.parseFloat(cs.width),
+          height: Number.parseFloat(cs.height),
+          display: cs.display,
+        };
+      };
+      const labelEl = btn.querySelector('.tree-label');
+      const parentGroup = btn.closest('.tree-group');
       rows.push({
         id: btn.id,
         kind: kindOf(btn),
@@ -396,8 +411,24 @@ export async function getTreeState(page) {
         visible: btn.getClientRects().length > 0,
         disabled: Boolean(btn.disabled),
         chevron: Boolean(btn.querySelector('.tree-chevron')),
+        mapIcon: Boolean(btn.querySelector('.tree-map-icon')),
+        sideIcon: Boolean(btn.querySelector('.tree-side-icon')),
         folderIcon: Boolean(btn.querySelector('.tree-folder-icon')),
         fileIcon: Boolean(btn.querySelector('.tree-file-icon')),
+        dataIcon: btn.getAttribute('data-icon'),
+        icons: {
+          chevron: iconOf('.tree-chevron'),
+          map: iconOf('.tree-map-icon'),
+          side: iconOf('.tree-side-icon'),
+          folderClosed: iconOf('.tree-folder-icon--closed'),
+          folderOpen: iconOf('.tree-folder-icon--open'),
+          file: iconOf('.tree-file-icon'),
+        },
+        sideClass: btn.querySelector('.tree-side-icon')?.getAttribute('class') ?? null,
+        labelColor: labelEl ? getComputedStyle(labelEl).color : null,
+        rowColor: getComputedStyle(btn).color,
+        guideColor: parentGroup ? getComputedStyle(parentGroup).borderLeftColor : null,
+        guideActive: parentGroup ? parentGroup.classList.contains('is-active-branch') : false,
         hasAriaControls: btn.hasAttribute('aria-controls'),
         groupHidden: group ? group.hidden : null,
         rect: rectOf(btn),
@@ -535,6 +566,41 @@ export async function getSiteState(page) {
       sections: [...document.querySelectorAll('.detail .section-name')].map((el) => el.textContent),
       sectionCount: document.querySelectorAll('.detail section').length,
       sectionLabels: [...document.querySelectorAll('.detail .section-label')].map((el) => el.textContent.replace(/\s+/g, ' ').trim()),
+      sectionMeta: [...document.querySelectorAll('.detail .section-label')].map((el) => ({
+        name: el.querySelector('.section-name')?.textContent ?? null,
+        index: el.querySelector('.section-index')?.textContent ?? null,
+        text: el.textContent.replace(/\s+/g, ' ').trim(),
+        rect: rectOf(el),
+      })),
+      detailLayout: (() => {
+        const grid = document.querySelector('.detail-grid');
+        const textPanel = document.querySelector('.panel--text');
+        const imagePanel = document.querySelector('.panel--image');
+        const detail = document.querySelector('.detail');
+        if (!grid || !textPanel || !imagePanel) return null;
+        const gs = getComputedStyle(grid);
+        const detailStyle = detail ? getComputedStyle(detail) : null;
+        const profileTextStyle = profileText ? getComputedStyle(profileText) : null;
+        return {
+          gridDisplay: gs.display,
+          flexDirection: gs.flexDirection,
+          gridTemplateColumns: gs.gridTemplateColumns,
+          gap: gs.rowGap,
+          textPanel: rectOf(textPanel),
+          imagePanel: rectOf(imagePanel),
+          textSection: rectOf(document.getElementById('text-label')),
+          imageSection: rectOf(document.getElementById('image-label')),
+          imageButton: rectOf(document.querySelector('.image-button')),
+          imageCard: rectOf(document.querySelector('.image-card')),
+          fallback: rectOf(document.querySelector('.image-fallback')),
+          profileText: rectOf(profileText),
+          profileTextMaxWidth: profileTextStyle ? profileTextStyle.maxWidth : null,
+          profileTextFontSize: profileTextStyle ? profileTextStyle.fontSize : null,
+          detailMaxWidth: detailStyle ? detailStyle.maxWidth : null,
+          detailRect: rectOf(detail),
+          domOrder: [...document.querySelectorAll('.detail-grid > .panel')].map((el) => el.className.split(' ').find((name) => name.startsWith('panel--'))),
+        };
+      })(),
       image: img
         ? {
             src: img.getAttribute('src'),

@@ -252,12 +252,32 @@ function createFolderRow(folder, label) {
   button.setAttribute('data-kind', folder.kind);
   button.setAttribute('aria-expanded', 'false');
   button.setAttribute('aria-controls', `tree-group-${folder.id}`);
-  button.append(
-    createIcon('chevron', 'tree-chevron'),
-    createIcon('folder-closed', 'tree-folder-icon tree-folder-icon--closed'),
-    createIcon('folder-open', 'tree-folder-icon tree-folder-icon--open'),
-    createLabel(label, folder.kind)
-  );
+  button.append(createIcon('chevron', 'tree-chevron'));
+
+  if (folder.kind === 'map') {
+    // Map folders use a folded-map glyph instead of the generic folder.
+    button.append(createIcon('map', 'tree-map-icon'));
+    button.setAttribute('data-icon', 'map');
+  } else if (folder.kind === 'side') {
+    // CT = shield (blue), T = crosshair (amber); semantic colors live in CSS.
+    const isCT = folder.side.name === 'CT';
+    button.append(
+      createIcon(
+        isCT ? 'shield' : 'crosshair',
+        `tree-side-icon tree-side-icon--${isCT ? 'ct' : 't'}`
+      )
+    );
+    button.setAttribute('data-icon', isCT ? 'shield' : 'crosshair');
+  } else {
+    // Utility folders keep the generic closed/open folder icons.
+    button.append(
+      createIcon('folder-closed', 'tree-folder-icon tree-folder-icon--closed'),
+      createIcon('folder-open', 'tree-folder-icon tree-folder-icon--open')
+    );
+    button.setAttribute('data-icon', 'folder');
+  }
+
+  button.append(createLabel(label, folder.kind));
   button.addEventListener('click', () => handleFolderClick(folder));
   return button;
 }
@@ -268,6 +288,7 @@ function createFileRow(file, label) {
   button.id = `tree-btn-${file.id}`;
   button.className = 'tree-row tree-row--file tree-file';
   button.setAttribute('data-kind', 'file');
+  button.setAttribute('data-icon', 'file');
 
   const spacer = createEl('span', 'tree-chevron-space');
   spacer.setAttribute('aria-hidden', 'true');
