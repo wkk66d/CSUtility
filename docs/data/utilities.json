@@ -1,17 +1,5 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-15T10:27:31.626Z",
-  "items": [
-    {
-      "id": "7a52b42a-d209-49c7-9819-abac935a7134",
-      "map": "测试地图",
-      "side": "T",
-      "utility": "任意文字与图片测试",
-      "throwName": "高图与长文（500×1200）",
-      "image": "assets/images/uploads/c86d651a-e512-4747-b1b7-db0affbe58e1.png",
-      "text": "第一段：这是一条用于验证线上任意文字与图片显示的生命周期测试记录。\n包含特殊字符：& < > \" '，以及 HTML 字面量 <script>alert('live-xss')</script> 与 <b>加粗标签</b>。\nEmoji 与多语言：🔥🧪 日本語のテスト 한국어 테스트。\n\n第二段：长 URL 与不可断开的 token：\nhttps://example.com/csutility/live-check/very/long/path/segment?alpha=1234567890&beta=abcdefghijklmnopqrstuvwxyz\nABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ\n\n第三段：结尾标记 LIVE-ARBITRARY-CONTENT-END。",
-      "createdAt": "2026-12-15T10:27:31.626Z",
-      "updatedAt": "2026-12-15T10:27:31.626Z"
-    }
-  ]
+  "updatedAt": "2026-12-15T10:28:19.382Z",
+  "items": []
 }
