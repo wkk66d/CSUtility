@@ -430,8 +430,8 @@ test('admin 1440: create arbitrary content + AVIF, edit, replace image, delete, 
       const site = await openPage(browser, { viewport: { width: 1440, height: 900 } });
       try {
         await gotoSite(site.page, base);
-        const navMapTexts = await site.page.locator('.nav-map').allTextContents();
-        assert.ok(navMapTexts.includes(NEW_MAP), 'custom map created in the admin must appear in the site nav');
+        const navMapTexts = await site.page.locator('.tree-row[data-kind="map"] .tree-label').allTextContents();
+        assert.ok(navMapTexts.includes(NEW_MAP), 'custom map created in the admin must appear in the site folder tree');
         await site.page.goto(`${base}/#${new URLSearchParams({ map: NEW_MAP, side: 'T', utility: NEW_UTILITY, throw: NEW_THROW }).toString()}`, { waitUntil: 'domcontentloaded' });
         await waitForSelection(site.page, createdItem);
         const siteState = await getSiteState(site.page);

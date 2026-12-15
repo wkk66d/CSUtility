@@ -245,7 +245,10 @@ test('empty workspace: health, empty library, git status and static serving', as
   assert.equal(index.headers.get('cache-control'), 'no-store');
   assert.equal(index.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
   assert.match(index.text, /CSUtility/);
-  assert.match(index.text, /四层|nav-map-label/);
+  // Folder-tree navigation (the old flat four-section nav / nav-map-label is gone).
+  assert.match(index.text, /id="nav-tree"/);
+  assert.match(index.text, /class="tree"/);
+  assert.match(index.text, /aria-label="道具分类"/);
 
   const css = await http(base, '/styles.css');
   assert.equal(css.status, 200);

@@ -314,9 +314,201 @@ export async function selectItem(page, base, item) {
   await waitForSelection(page, item);
 }
 
+/* -------------------------------------------------------------------------- */
+/* Folder-tree navigation helpers (docs/app.js tree)                          */
+/* -------------------------------------------------------------------------- */
+
+/** Build the full tree path for a fixture item: map folder → side → utility → file. */
+export function itemTreePath(item) {
+  return [
+    { kind: 'map', label: item.map },
+    { kind: 'side', label: item.side },
+    { kind: 'utility', label: item.utility },
+    { kind: 'file', label: item.throwName },
+  ];
+}
+
+export function treePathKey(path) {
+  return path.map((part) => `${part.kind}:${part.label}`).join(' > ');
+}
+
+export function treePathEquals(a, b) {
+  return treePathKey(a) === treePathKey(b);
+}
+
+export function mapTreePath(map) {
+  return [{ kind: 'map', label: map }];
+}
+
+export function sideTreePath(map, side) {
+  return [
+    { kind: 'map', label: map },
+    { kind: 'side', label: side },
+  ];
+}
+
+export function utilityTreePath(map, side, utility) {
+  return [
+    { kind: 'map', label: map },
+    { kind: 'side', label: side },
+    { kind: 'utility', label: utility },
+  ];
+}
+
+/**
+ * Snapshot the folder tree: rows (with full path, aria-expanded, aria-current,
+ * data-active-ancestor, visibility, icons), active/expanded/ancestor paths +
+ * scroll-container geometry for `.nav`, `.sidebar`, brand and admin footer.
+ */
+export async function getTreeState(page) {
+  return page.evaluate(() => {
+    const labelOf = (btn) => btn.querySelector('.tree-label')?.textContent ?? '';
+    const kindOf = (btn) => btn.getAttribute('data-kind') || '';
+    const pathOf = (btn) => {
+      const parts = [{ kind: kindOf(btn), label: labelOf(btn) }];
+      let group = btn.closest('.tree-group');
+      while (group) {
+        const ownerId = group.getAttribute('aria-labelledby');
+        const owner = ownerId ? document.getElementById(ownerId) : null;
+        if (!owner) break;
+        parts.unshift({ kind: kindOf(owner), label: labelOf(owner) });
+        group = owner.closest('.tree-group');
+      }
+      return parts;
+    };
+    const rectOf = (el) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+    };
+    const rows = [];
+    for (const btn of document.querySelectorAll('.tree-row')) {
+      const group = btn.getAttribute('aria-controls') ? document.getElementById(btn.getAttribute('aria-controls')) : null;
+      rows.push({
+        id: btn.id,
+        kind: kindOf(btn),
+        label: labelOf(btn),
+        path: pathOf(btn),
+        expanded: btn.hasAttribute('aria-expanded') ? btn.getAttribute('aria-expanded') === 'true' : null,
+        current: btn.getAttribute('aria-current') === 'true',
+        ancestor: btn.getAttribute('data-active-ancestor') === 'true',
+        ancestorClass: btn.classList.contains('is-ancestor'),
+        visible: btn.getClientRects().length > 0,
+        disabled: Boolean(btn.disabled),
+        chevron: Boolean(btn.querySelector('.tree-chevron')),
+        folderIcon: Boolean(btn.querySelector('.tree-folder-icon')),
+        fileIcon: Boolean(btn.querySelector('.tree-file-icon')),
+        hasAriaControls: btn.hasAttribute('aria-controls'),
+        groupHidden: group ? group.hidden : null,
+        rect: rectOf(btn),
+        text: btn.innerText.replace(/\s+/g, ' ').trim(),
+      });
+    }
+    const nav = document.querySelector('.nav');
+    const sidebar = document.querySelector('.sidebar');
+    const brand = document.querySelector('.brand');
+    const admin = document.querySelector('.admin-link');
+    const empty = document.querySelector('.tree-empty');
+    return {
+      rows,
+      expanded: rows.filter((row) => row.expanded === true).map((row) => row.path),
+      collapsed: rows.filter((row) => row.expanded === false).map((row) => row.path),
+      current: rows.filter((row) => row.current).map((row) => row.path),
+      currentRow: rows.find((row) => row.current) ?? null,
+      ancestors: rows.filter((row) => row.ancestor).map((row) => row.path),
+      visiblePaths: rows.filter((row) => row.visible).map((row) => row.path),
+      visibleKinds: rows.filter((row) => row.visible).map((row) => row.kind),
+      tree: {
+        present: Boolean(document.querySelector('.tree')),
+        rowCount: rows.length,
+        empty: empty ? { present: true, text: empty.textContent, visible: empty.getClientRects().length > 0 } : { present: false },
+      },
+      nav: nav
+        ? {
+            rect: rectOf(nav),
+            clientHeight: nav.clientHeight,
+            scrollHeight: nav.scrollHeight,
+            clientWidth: nav.clientWidth,
+            scrollWidth: nav.scrollWidth,
+            scrollTop: nav.scrollTop,
+            overflowY: getComputedStyle(nav).overflowY,
+            maxHeight: getComputedStyle(nav).maxHeight,
+          }
+        : null,
+      sidebar: sidebar
+        ? {
+            rect: rectOf(sidebar),
+            overflowY: getComputedStyle(sidebar).overflowY,
+            scrollTop: sidebar.scrollTop,
+            scrollHeight: sidebar.scrollHeight,
+            clientHeight: sidebar.clientHeight,
+          }
+        : null,
+      brand: rectOf(brand),
+      adminLink: admin ? { ...rectOf(admin), href: admin.getAttribute('href') } : null,
+      innerWidth: window.innerWidth,
+      innerHeight: window.innerHeight,
+      scrollY: window.scrollY,
+      docScrollWidth: document.documentElement.scrollWidth,
+    };
+  });
+}
+
+/** Find one tree row by its full path. */
+export async function getTreeRow(page, path) {
+  const tree = await getTreeState(page);
+  const row = tree.rows.find((candidate) => treePathEquals(candidate.path, path));
+  if (!row) throw new Error(`tree row not found: ${treePathKey(path)}`);
+  return row;
+}
+
+/**
+ * Click a tree row by full path. Hidden rows are rejected unless `force` is
+ * explicitly set (callers should expand ancestors through the folder rows).
+ */
+export async function clickTreeRow(page, path, { force = false } = {}) {
+  const row = await getTreeRow(page, path);
+  if (!row.visible && !force) {
+    throw new Error(`tree row is hidden (expand its ancestors first): ${treePathKey(path)}`);
+  }
+  await page.locator(`[id="${row.id}"]`).click({ force });
+  return row;
+}
+
+/**
+ * Expand the folder chain for an item (map → side → utility). Clicking a
+ * collapsed folder auto-selects its first leaf, so the selection may change
+ * while walking down; once the path is open the caller clicks the file row.
+ */
+export async function expandTreePath(page, { map, side, utility }) {
+  for (const path of [mapTreePath(map), sideTreePath(map, side), utilityTreePath(map, side, utility)]) {
+    const row = await getTreeRow(page, path);
+    if (row.expanded) continue;
+    if (!row.visible) throw new Error(`cannot expand hidden folder: ${treePathKey(path)}`);
+    await page.locator(`[id="${row.id}"]`).click();
+    await page.waitForFunction(
+      (id) => document.getElementById(id)?.getAttribute('aria-expanded') === 'true',
+      row.id,
+      { timeout: 10000 }
+    );
+  }
+}
+
+/** Expand the item's folder chain and click its throw file; waits for the detail pane. */
+export async function selectTreeLeaf(page, item) {
+  await expandTreePath(page, item);
+  const filePath = itemTreePath(item);
+  const row = await getTreeRow(page, filePath);
+  if (!row.current) {
+    if (!row.visible) throw new Error(`file row is hidden: ${treePathKey(filePath)}`);
+    await page.locator(`[id="${row.id}"]`).click();
+  }
+  await waitForSelection(page, item);
+}
+
 /** Snapshot the rendered static-site state. */
 export async function getSiteState(page) {
-  return page.evaluate(() => {
+  const core = await page.evaluate(() => {
     const text = (sel) => document.querySelector(sel)?.textContent ?? null;
     const rectOf = (el) => {
       if (!el) return null;
@@ -343,12 +535,6 @@ export async function getSiteState(page) {
       sections: [...document.querySelectorAll('.detail .section-name')].map((el) => el.textContent),
       sectionCount: document.querySelectorAll('.detail section').length,
       sectionLabels: [...document.querySelectorAll('.detail .section-label')].map((el) => el.textContent.replace(/\s+/g, ' ').trim()),
-      navPressed: {
-        map: [...document.querySelectorAll('.nav-map[aria-pressed="true"]')].map((el) => el.textContent),
-        side: [...document.querySelectorAll('.nav-side[aria-pressed="true"]')].map((el) => el.textContent),
-        utility: [...document.querySelectorAll('.nav-utility[aria-pressed="true"]')].map((el) => el.textContent),
-        throw: [...document.querySelectorAll('.nav-throw[aria-pressed="true"]')].map((el) => el.textContent),
-      },
       image: img
         ? {
             src: img.getAttribute('src'),
@@ -406,8 +592,11 @@ export async function getSiteState(page) {
       contextRect: rectOf(contextMap),
       detailRect: rectOf(document.querySelector('.detail')),
       bodyClass: document.body.className,
+      legacyNavCount: document.querySelectorAll('.nav-label, .nav-map, .nav-side, .nav-utility, .nav-throw').length,
     };
   });
+  const tree = await getTreeState(page);
+  return { ...core, tree };
 }
 
 /* -------------------------------------------------------------------------- */

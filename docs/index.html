@@ -12,6 +12,14 @@
   <script type="module" src="./app.js"></script>
 </head>
 <body>
+  <!-- Inline line-icon sprite: chevron, folder (open/closed), file. -->
+  <svg class="icon-sprite" aria-hidden="true" focusable="false">
+    <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="icon-folder-closed" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="icon-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
+    <symbol id="icon-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8.5 13.5h7"/><path d="M8.5 17h4.5"/></symbol>
+  </svg>
+
   <div class="app">
     <aside class="sidebar">
       <div class="brand">
@@ -20,31 +28,9 @@
       </div>
 
       <nav class="nav" aria-label="道具分类">
-        <section class="nav-section" aria-labelledby="nav-map-label">
-          <p class="nav-label" id="nav-map-label"><span class="nav-index" aria-hidden="true">01</span><span>地图</span></p>
-          <div class="nav-list nav-list--maps" id="nav-maps" role="group" aria-labelledby="nav-map-label">
-            <span class="nav-empty" aria-hidden="true">—</span>
-          </div>
-        </section>
-        <section class="nav-section" aria-labelledby="nav-side-label">
-          <p class="nav-label" id="nav-side-label"><span class="nav-index" aria-hidden="true">02</span><span>阵营</span></p>
-          <div class="nav-list nav-list--sides" id="nav-sides" role="group" aria-labelledby="nav-side-label">
-            <button class="nav-item nav-side nav-side--ct" type="button" aria-pressed="false" disabled><span class="nav-item-text">CT</span></button>
-            <button class="nav-item nav-side nav-side--t" type="button" aria-pressed="false" disabled><span class="nav-item-text">T</span></button>
-          </div>
-        </section>
-        <section class="nav-section" aria-labelledby="nav-utility-label">
-          <p class="nav-label" id="nav-utility-label"><span class="nav-index" aria-hidden="true">03</span><span>道具名</span></p>
-          <div class="nav-list nav-list--utilities" id="nav-utilities" role="group" aria-labelledby="nav-utility-label">
-            <span class="nav-empty" aria-hidden="true">—</span>
-          </div>
-        </section>
-        <section class="nav-section" aria-labelledby="nav-throw-label">
-          <p class="nav-label" id="nav-throw-label"><span class="nav-index" aria-hidden="true">04</span><span>丢法</span></p>
-          <div class="nav-list nav-list--throws" id="nav-throws" role="group" aria-labelledby="nav-throw-label">
-            <span class="nav-empty" aria-hidden="true">—</span>
-          </div>
-        </section>
+        <div class="tree" id="nav-tree">
+          <span class="tree-empty" aria-hidden="true">—</span>
+        </div>
       </nav>
 
       <div class="sidebar-foot" id="sidebar-foot" hidden>

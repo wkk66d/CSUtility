@@ -1,17 +1,15 @@
 /* CSUtility frontend — zero-dependency static app.
-   Data is always rendered with textContent; nothing from data becomes HTML. */
+   Data is always rendered with textContent; nothing from data becomes HTML.
+   Navigation is a folder tree: map → side → utility (folders) → throw (file). */
 
 const DATA_URL = './data/utilities.json';
 const DEFAULT_TITLE = 'CSUtility · CS2 道具库';
 const SIDE_ORDER = ['CT', 'T'];
-const EMPTY_MARK = '—';
-const LIGHTBOX_PAD = 26; // figure padding (12px x2) + border (1px x2)
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const LIGHTBOX_PAD = 26; // lightbox plate padding (12px x2) + border (1px x2)
 
 const els = {
-  navMaps: document.getElementById('nav-maps'),
-  navSides: document.getElementById('nav-sides'),
-  navUtilities: document.getElementById('nav-utilities'),
-  navThrows: document.getElementById('nav-throws'),
+  navTree: document.getElementById('nav-tree'),
   sidebarFoot: document.getElementById('sidebar-foot'),
   view: document.getElementById('view'),
   detailTemplate: document.getElementById('detail-template'),
@@ -30,17 +28,14 @@ const state = {
   loadToken: 0,
 };
 
-const navRefs = {
-  maps: [],
-  sides: [],
-  utilities: [],
-  throws: [],
-};
-
-const navKeys = {
-  sides: undefined,
-  utilities: undefined,
-  throws: undefined,
+// Persistent tree state: the DOM is built once per data load and then only
+// synced in place, so toggles never rebuild rows or steal focus.
+const tree = {
+  root: null,
+  open: new Set(), // ids of expanded folders
+  folders: new Map(), // id -> { id, kind, map, side, utility, button, group, list }
+  files: new Map(), // id -> { id, map, side, utility, profile, button }
+  ids: { map: new WeakMap(), side: new WeakMap(), utility: new WeakMap(), profile: new WeakMap() },
 };
 
 let lightboxTrigger = null;
@@ -54,6 +49,17 @@ function createEl(tag, className, text) {
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
+}
+
+function createIcon(name, className) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', `icon ${className}`);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const use = document.createElementNS(SVG_NS, 'use');
+  use.setAttribute('href', `#icon-${name}`);
+  svg.append(use);
+  return svg;
 }
 
 function createStateRule() {
@@ -82,7 +88,7 @@ function normalizeItem(raw) {
   };
 }
 
-// Groups items into maps → sides (fixed CT, T) → utilities → throws.
+// Groups items into map → side (fixed CT, T) → utility → throw.
 // Maps, utilities and throws keep the order in which they first appear.
 function buildHierarchy(rawItems) {
   const mapIndex = new Map();
@@ -171,208 +177,288 @@ function resolveSelection(names) {
   return { map, side, utility, profile: utility.throws[0] };
 }
 
-/* ---------- Selection actions (cascade: map → side → utility → throw) ---------- */
+/* ---------- Tree model ---------- */
 
-function applySelection(selection, { rebuild = false, updateHash = true } = {}) {
+function resetTreeData() {
+  tree.root = null;
+  tree.open = new Set();
+  tree.folders = new Map();
+  tree.files = new Map();
+  tree.ids = { map: new WeakMap(), side: new WeakMap(), utility: new WeakMap(), profile: new WeakMap() };
+}
+
+function createTreeEmpty() {
+  const mark = createEl('span', 'tree-empty', '—');
+  mark.setAttribute('aria-hidden', 'true');
+  return mark;
+}
+
+function clearTree() {
+  resetTreeData();
+  els.navTree.replaceChildren(createTreeEmpty());
+}
+
+// Ids of the three ancestor folders of a selection.
+function selectionIds(selection) {
+  return [
+    tree.ids.map.get(selection.map),
+    tree.ids.side.get(selection.side),
+    tree.ids.utility.get(selection.utility),
+  ].filter(Boolean);
+}
+
+// First leaf below a folder: map → first available side → first utility → first throw.
+function firstLeafOfFolder(folder) {
+  if (folder.kind === 'map') {
+    const side = folder.map.sides[0];
+    const utility = side.utilities[0];
+    return { map: folder.map, side, utility, profile: utility.throws[0] };
+  }
+  if (folder.kind === 'side') {
+    const utility = folder.side.utilities[0];
+    return { map: folder.map, side: folder.side, utility, profile: utility.throws[0] };
+  }
+  return {
+    map: folder.map,
+    side: folder.side,
+    utility: folder.utility,
+    profile: folder.utility.throws[0],
+  };
+}
+
+function createLabel(text, kind) {
+  return createEl('span', `tree-label tree-label--${kind}`, text);
+}
+
+function createGroup(folder) {
+  const group = createEl('div', 'tree-group');
+  group.id = `tree-group-${folder.id}`;
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-labelledby', `tree-btn-${folder.id}`);
+  group.hidden = true;
+
+  const list = createEl('ul', 'tree-branch');
+  group.append(list);
+  folder.group = group;
+  folder.list = list;
+  return group;
+}
+
+function createFolderRow(folder, label) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.id = `tree-btn-${folder.id}`;
+  button.className = `tree-row tree-row--folder tree-folder tree-row--${folder.kind}`;
+  button.setAttribute('data-kind', folder.kind);
+  button.setAttribute('aria-expanded', 'false');
+  button.setAttribute('aria-controls', `tree-group-${folder.id}`);
+  button.append(
+    createIcon('chevron', 'tree-chevron'),
+    createIcon('folder-closed', 'tree-folder-icon tree-folder-icon--closed'),
+    createIcon('folder-open', 'tree-folder-icon tree-folder-icon--open'),
+    createLabel(label, folder.kind)
+  );
+  button.addEventListener('click', () => handleFolderClick(folder));
+  return button;
+}
+
+function createFileRow(file, label) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.id = `tree-btn-${file.id}`;
+  button.className = 'tree-row tree-row--file tree-file';
+  button.setAttribute('data-kind', 'file');
+
+  const spacer = createEl('span', 'tree-chevron-space');
+  spacer.setAttribute('aria-hidden', 'true');
+  button.append(spacer, createIcon('file', 'tree-file-icon'), createLabel(label, 'file'));
+  button.addEventListener('click', () => handleFileClick(file));
+  return button;
+}
+
+// Builds the full tree once. `selection` (optional) becomes the only open path.
+function buildTree(selection) {
+  resetTreeData();
+  if (state.maps.length === 0) {
+    els.navTree.replaceChildren(createTreeEmpty());
+    return;
+  }
+
+  const rootList = createEl('ul', 'tree-branch tree-branch--root');
+  let mapIndex = 0;
+
+  for (const map of state.maps) {
+    const mapId = `m${mapIndex}`;
+    const mapFolder = { id: mapId, kind: 'map', map, side: null, utility: null };
+    tree.ids.map.set(map, mapId);
+    mapFolder.button = createFolderRow(mapFolder, map.name);
+    tree.folders.set(mapId, mapFolder);
+    const mapItem = createEl('li', 'tree-node');
+    mapItem.append(mapFolder.button, createGroup(mapFolder));
+
+    let sideIndex = 0;
+    for (const side of map.sides) {
+      const sideId = `${mapId}s${sideIndex}`;
+      const sideFolder = { id: sideId, kind: 'side', map, side, utility: null };
+      tree.ids.side.set(side, sideId);
+      sideFolder.button = createFolderRow(sideFolder, side.name);
+      tree.folders.set(sideId, sideFolder);
+      const sideItem = createEl('li', 'tree-node');
+      sideItem.append(sideFolder.button, createGroup(sideFolder));
+
+      let utilityIndex = 0;
+      for (const utility of side.utilities) {
+        const utilityId = `${sideId}u${utilityIndex}`;
+        const utilityFolder = { id: utilityId, kind: 'utility', map, side, utility };
+        tree.ids.utility.set(utility, utilityId);
+        utilityFolder.button = createFolderRow(utilityFolder, utility.name);
+        tree.folders.set(utilityId, utilityFolder);
+        const utilityItem = createEl('li', 'tree-node');
+        utilityItem.append(utilityFolder.button, createGroup(utilityFolder));
+
+        let throwIndex = 0;
+        for (const profile of utility.throws) {
+          const fileId = `${utilityId}f${throwIndex}`;
+          const file = { id: fileId, kind: 'file', map, side, utility, profile };
+          tree.ids.profile.set(profile, fileId);
+          file.button = createFileRow(file, profile.throwName);
+          tree.files.set(fileId, file);
+          const fileItem = createEl('li', 'tree-node');
+          fileItem.append(file.button);
+          utilityFolder.list.append(fileItem);
+          throwIndex++;
+        }
+
+        sideFolder.list.append(utilityItem);
+        utilityIndex++;
+      }
+
+      mapFolder.list.append(sideItem);
+      sideIndex++;
+    }
+
+    rootList.append(mapItem);
+    mapIndex++;
+  }
+
+  tree.root = rootList;
+  els.navTree.replaceChildren(rootList);
+
+  if (selection) {
+    tree.open = new Set(selectionIds(selection));
+  }
+}
+
+// In-place sync: expansion, hidden groups, active ancestors and the active file.
+function syncTree() {
+  if (!tree.root) return;
+
+  const activeMapId = state.map ? tree.ids.map.get(state.map) : null;
+  const activeSideId = state.side ? tree.ids.side.get(state.side) : null;
+  const activeUtilityId = state.utility ? tree.ids.utility.get(state.utility) : null;
+  const activeFileId = state.profile ? tree.ids.profile.get(state.profile) : null;
+
+  for (const folder of tree.folders.values()) {
+    const open = tree.open.has(folder.id);
+    folder.button.setAttribute('aria-expanded', open ? 'true' : 'false');
+    folder.group.hidden = !open;
+
+    const ancestor =
+      (folder.kind === 'map' && folder.id === activeMapId) ||
+      (folder.kind === 'side' && folder.id === activeSideId) ||
+      (folder.kind === 'utility' && folder.id === activeUtilityId);
+
+    folder.button.classList.toggle('is-ancestor', ancestor);
+    if (ancestor) {
+      folder.button.setAttribute('data-active-ancestor', 'true');
+    } else {
+      folder.button.removeAttribute('data-active-ancestor');
+    }
+    folder.group.classList.toggle('is-active-branch', ancestor);
+  }
+
+  for (const file of tree.files.values()) {
+    const active = file.id === activeFileId;
+    if (active) {
+      file.button.setAttribute('aria-current', 'true');
+    } else {
+      file.button.removeAttribute('aria-current');
+    }
+    file.button.classList.toggle('is-active', active);
+  }
+}
+
+/* ---------- Selection actions ---------- */
+
+// Keeps the active file visible inside whichever ancestor actually scrolls
+// (the sidebar on desktop, the capped tree on mobile) without scrolling the
+// page or disturbing focus.
+function revealActiveFile() {
+  if (!tree.root || !state.profile) return;
+  const id = tree.ids.profile.get(state.profile);
+  const file = id ? tree.files.get(id) : null;
+  if (!file || !file.button.isConnected) return;
+
+  let scroller = file.button.parentElement;
+  while (scroller && scroller !== document.body) {
+    const style = getComputedStyle(scroller);
+    if (/(auto|scroll)/.test(style.overflowY) && scroller.scrollHeight > scroller.clientHeight + 1) {
+      break;
+    }
+    scroller = scroller.parentElement;
+  }
+  if (!scroller || scroller === document.body) return;
+
+  const view = scroller.getBoundingClientRect();
+  const row = file.button.getBoundingClientRect();
+  const pad = 10;
+  if (row.top < view.top + pad) {
+    scroller.scrollTop -= view.top + pad - row.top;
+  } else if (row.bottom > view.bottom - pad) {
+    scroller.scrollTop += row.bottom - (view.bottom - pad);
+  }
+}
+
+function applySelection(selection, { updateHash = true, rebuildTree = false } = {}) {
   state.map = selection.map;
   state.side = selection.side;
   state.utility = selection.utility;
   state.profile = selection.profile;
 
-  if (rebuild) {
-    rebuildAllNav();
+  if (rebuildTree) {
+    // Fresh data: only the active path is expanded.
+    buildTree(selection);
   } else {
-    renderNav();
+    // Keep every other open branch; just make sure the selected path is visible.
+    for (const id of selectionIds(selection)) tree.open.add(id);
   }
+  syncTree();
   renderDetail(selection.profile);
+  revealActiveFile();
 
   if (updateHash) writeSelectionHash(selection);
 }
 
-function chooseMap(map) {
-  const side = map.sides[0];
-  const utility = side.utilities[0];
-  applySelection({ map, side, utility, profile: utility.throws[0] });
+// Expanded folder → collapse only (selection, hash and detail are untouched).
+// Collapsed folder → expand it and select its first leaf, opening the path.
+function handleFolderClick(folder) {
+  if (tree.open.has(folder.id)) {
+    tree.open.delete(folder.id);
+    syncTree();
+    return;
+  }
+  applySelection(firstLeafOfFolder(folder), { updateHash: true });
 }
 
-function chooseSide(side) {
-  const map = state.map;
-  if (!map) return;
-  const utility = side.utilities[0];
-  applySelection({ map, side, utility, profile: utility.throws[0] });
-}
-
-function chooseUtility(utility) {
-  const map = state.map;
-  const side = state.side;
-  if (!map || !side) return;
-  applySelection({ map, side, utility, profile: utility.throws[0] });
-}
-
-function chooseThrow(profile) {
-  const map = state.map;
-  const side = state.side;
-  const utility = state.utility;
-  if (!map || !side || !utility) return;
-  applySelection({ map, side, utility, profile });
-}
-
-/* ---------- Sidebar navigation ---------- */
-
-function createNavButton(label, className, onClick) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = className;
-  button.setAttribute('aria-pressed', 'false');
-  button.append(createEl('span', 'nav-item-text', label));
-  button.addEventListener('click', onClick);
-  return button;
-}
-
-function createNavEmpty() {
-  const mark = createEl('span', 'nav-empty', EMPTY_MARK);
-  mark.setAttribute('aria-hidden', 'true');
-  return mark;
-}
-
-// Replaces a list's buttons while keeping keyboard focus inside it when the
-// rebuild was caused by a hash change rather than a click in another list.
-function commitList(host, entries, { empty = false } = {}) {
-  const hadFocus = host.contains(document.activeElement);
-  const nodes = entries.map((entry) => entry.button);
-  if (empty && nodes.length === 0) nodes.push(createNavEmpty());
-  host.replaceChildren(...nodes);
-
-  if (!hadFocus) return;
-  const active = entries.find(
-    ({ button }) => button.getAttribute('aria-pressed') === 'true' && !button.disabled
+function handleFileClick(file) {
+  if (state.profile === file.profile) {
+    syncTree();
+    return;
+  }
+  applySelection(
+    { map: file.map, side: file.side, utility: file.utility, profile: file.profile },
+    { updateHash: true }
   );
-  if (active) active.button.focus({ preventScroll: true });
-}
-
-function buildMapButtons() {
-  const entries = state.maps.map((map) => {
-    const button = createNavButton(map.name, 'nav-item nav-map', () => chooseMap(map));
-    button.setAttribute('aria-pressed', state.map === map ? 'true' : 'false');
-    return { item: map, button };
-  });
-  navRefs.maps = entries;
-  commitList(els.navMaps, entries, { empty: true });
-}
-
-function syncMapButtons() {
-  for (const { item, button } of navRefs.maps) {
-    button.setAttribute('aria-pressed', state.map === item ? 'true' : 'false');
-  }
-}
-
-function buildSideButtons() {
-  const map = state.map;
-  const entries = SIDE_ORDER.map((sideName) => {
-    const side = map ? map.sides.find((candidate) => candidate.name === sideName) ?? null : null;
-    const button = createNavButton(
-      sideName,
-      `nav-item nav-side nav-side--${sideName.toLowerCase()}`,
-      () => {
-        if (side) chooseSide(side);
-      }
-    );
-    button.disabled = !side;
-    button.setAttribute('aria-pressed', side && state.side === side ? 'true' : 'false');
-    return { item: side, button };
-  });
-  navRefs.sides = entries;
-  commitList(els.navSides, entries);
-}
-
-function syncSideButtons() {
-  for (const { item, button } of navRefs.sides) {
-    const active = Boolean(item) && item === state.side && !button.disabled;
-    button.setAttribute('aria-pressed', active ? 'true' : 'false');
-  }
-}
-
-function buildUtilityButtons() {
-  const utilities = state.side ? state.side.utilities : [];
-  const entries = utilities.map((utility) => {
-    const button = createNavButton(utility.name, 'nav-item nav-utility', () => chooseUtility(utility));
-    button.setAttribute('aria-pressed', state.utility === utility ? 'true' : 'false');
-    return { item: utility, button };
-  });
-  navRefs.utilities = entries;
-  commitList(els.navUtilities, entries, { empty: true });
-}
-
-function syncUtilityButtons() {
-  for (const { item, button } of navRefs.utilities) {
-    button.setAttribute('aria-pressed', state.utility === item ? 'true' : 'false');
-  }
-}
-
-function buildThrowButtons() {
-  const throws = state.utility ? state.utility.throws : [];
-  const entries = throws.map((profile) => {
-    const button = createNavButton(profile.throwName, 'nav-item nav-throw', () =>
-      chooseThrow(profile)
-    );
-    button.setAttribute('aria-pressed', state.profile === profile ? 'true' : 'false');
-    return { item: profile, button };
-  });
-  navRefs.throws = entries;
-  commitList(els.navThrows, entries, { empty: true });
-}
-
-function syncThrowButtons() {
-  for (const { item, button } of navRefs.throws) {
-    button.setAttribute('aria-pressed', state.profile === item ? 'true' : 'false');
-  }
-}
-
-function renderSideNav() {
-  const key = state.map ? state.map.name : null;
-  if (navKeys.sides !== key) {
-    navKeys.sides = key;
-    buildSideButtons();
-  } else {
-    syncSideButtons();
-  }
-}
-
-function renderUtilityNav() {
-  const key = `${state.map?.name ?? ''}\u0000${state.side?.name ?? ''}`;
-  if (navKeys.utilities !== key) {
-    navKeys.utilities = key;
-    buildUtilityButtons();
-  } else {
-    syncUtilityButtons();
-  }
-}
-
-function renderThrowNav() {
-  const key = `${state.map?.name ?? ''}\u0000${state.side?.name ?? ''}\u0000${state.utility?.name ?? ''}`;
-  if (navKeys.throws !== key) {
-    navKeys.throws = key;
-    buildThrowButtons();
-  } else {
-    syncThrowButtons();
-  }
-}
-
-function rebuildAllNav() {
-  navKeys.sides = undefined;
-  navKeys.utilities = undefined;
-  navKeys.throws = undefined;
-  buildMapButtons();
-  buildSideButtons();
-  buildUtilityButtons();
-  buildThrowButtons();
-}
-
-function renderNav() {
-  syncMapButtons();
-  renderSideNav();
-  renderUtilityNav();
-  renderThrowNav();
 }
 
 /* ---------- Detail rendering ---------- */
@@ -470,7 +556,7 @@ async function loadData() {
 
   state.maps = [];
   resetSelectionState();
-  rebuildAllNav();
+  clearTree();
   showLoading();
 
   try {
@@ -485,19 +571,19 @@ async function loadData() {
     if (maps.length === 0) {
       state.maps = [];
       resetSelectionState();
-      rebuildAllNav();
+      clearTree();
       showEmpty();
       return;
     }
 
     state.maps = maps;
     const selection = resolveSelection(readHashParams());
-    applySelection(selection, { rebuild: true, updateHash: true });
+    applySelection(selection, { rebuildTree: true, updateHash: true });
   } catch {
     if (token !== state.loadToken) return;
     state.maps = [];
     resetSelectionState();
-    rebuildAllNav();
+    clearTree();
     showError();
   }
 }
@@ -507,6 +593,7 @@ function handleHashChange() {
   const selection = resolveSelection(readHashParams());
   if (!selection) return;
   if (els.lightbox.open) els.lightbox.close();
+  // Adds the selected path to the open set; other open branches stay open.
   applySelection(selection, { updateHash: true });
 }
 

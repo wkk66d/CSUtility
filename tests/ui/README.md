@@ -2,6 +2,7 @@
 
 用 `playwright-core` 驱动**系统 Chrome**（不下载浏览器）对真实站点与真实管理后台做端到端验收。
 本目录**不**被根目录 `npm test` 收集；`npm test` 只跑零依赖的 API/集成测试（`tests/api.test.mjs`）。
+根目录提供 `npm run test:ui`（= `npm --prefix tests run ui`）作为浏览器验收入口。
 
 ## 前置条件
 
@@ -21,7 +22,7 @@ npm --prefix tests install
 在仓库根目录执行：
 
 ```powershell
-# 静态站点验收（8 个用例，约 25–30 秒）
+# 静态站点验收（9 个用例，约 25–30 秒）
 node --test tests/ui/site.test.mjs
 
 # 后台验收（4 个用例，约 30–35 秒）
@@ -30,8 +31,8 @@ node --test tests/ui/admin.test.mjs
 # 全部（两个文件并行跑，各自使用独立临时目录与临时端口；约 35–45 秒）
 node --test tests/ui/*.test.mjs
 
-# 或者使用 tests/package.json 里的脚本
-npm --prefix tests run ui
+# 或者（推荐，仓库根目录执行）
+npm run test:ui
 ```
 
 截图输出到仓库根目录的 `qa-artifacts/`（已忽略，不进入交付）；用例失败时会自动打印浏览器 console/pageerror/失败响应/弹窗信息。
@@ -46,16 +47,17 @@ npm --prefix tests run ui
 
 ## 覆盖范围
 
-### `site.test.mjs`（静态站点）
+### `site.test.mjs`（静态站点，9 个用例）
 
-1. 四层导航（地图 / 阵营 / 道具名 / 丢法）逐级点击、级联自动选中、单阵营地图禁用不可用阵营、恰好两个内容区块（图片示意 + 文字补充）、缺图回退、侧边栏独立滚动与后台入口可达。
-2. 6 个视口：1440×900、1280×800、1024×768、768×1024、390×844、1920×1080 —— 1440/1920 侧边栏精确 20%；1440/1280 两栏；其余单栏；无横向溢出；所有可见文字 ≥16px。
-3. 20 条夹具全部逐条渲染：超长中英文地图/道具/丢法名、1115 字多段长文本（空行/Tab/长 URL/长 token）、`<script>`/`<b>`/`& < > " '` 原样显示且不注入、emoji/日文、极短文本；11 张图（宽/竖/方/透明/WebP/GIF/大图/卡片）自然尺寸正确、`object-fit: contain` 不变形；透明 PNG 保留 alpha；GIF 实际播放（两次采样帧不同）；缺图回退稳定。
-4. 灯箱：点击打开、Esc / 关闭按钮 / 点击背景关闭、关闭后焦点回到图片按钮、图片按原始宽高比完整适配视口（1440 与 390）。
-5. 深链：从真实点击得到 hash，新标签页打开 + 刷新恢复；`hashchange` 切换；不存在/过期的 hash 回退到第一条并规范化 hash。
-6. 空库：真实空数据结构下四层导航标签仍在、`暂无道具` 空状态、无破版、1440/390 截图。
-7. 移动端 390：四层点击、长文本/长名称/特殊字符/竖图/缺图全部无横向溢出、可滚动阅读。
-8. GitHub Pages 子路径模拟：用静态服务器把临时 `docs/` 挂在 `/CSUtility/`，并用 `--host-resolver-rules` 把 `wkk66d.github.io` 映射到本机（非 localhost 主机）——验证数据/图片/样式/脚本都从 `/CSUtility/` 相对路径加载、深链与刷新可用、缺图回退可用、**「道具池管理」入口在 GitHub Pages 主机上隐藏**。
+1. **文件夹树结构**：地图 / 阵营 / 道具名是带 chevron + 文件夹图标的文件夹（`aria-expanded`、`aria-controls`、`data-kind`），丢法是带文件图标的文件（`aria-current`）；旧的 `.nav-label/.nav-map/.nav-side/.nav-utility/.nav-throw` 扁平导航已不存在；只渲染可用阵营（Dust2 仅 T、Nuke/长地图仅 CT，无禁用按钮）；初始只展开当前路径（Mirage → CT → 道具名 → 丢法）；点折叠文件夹 → 展开中间层并选中其第一个丢法（右侧/hash 同步）；点已展开文件夹 → 只折叠、右侧/hash 不变且活动祖先标记保留；重新展开活动祖先 → 自动选中其第一个丢法；多点开的分支可同时保持展开；长名称在 260px 侧栏内换行；缺图回退。
+2. **键盘与焦点**：Enter/Space 展开/折叠/选文件；Tab 按可见行顺序移动（map → side → utility → file）；切换不重建 DOM（节点身份保持）、焦点不丢失；`aria-current` 仅一个；折叠后活动文件隐藏但保留 `aria-current`/祖先标记；点击文件夹行获得焦点。
+3. 6 个视口：1440×900、1280×800、1024×768、768×1024、390×844、1920×1080 —— 侧栏 `clamp(260px, 18vw, 360px)`：**1440/1280/1024 = 260px，1920 ≈ 345.6px（18vw）**；1440/1280 两栏，其余单栏；≤900 顶栏式布局且 `.nav` 高度封顶 `min(48vh, 400px)` 内部滚动；品牌与本地后台入口固定在视口内；无横向溢出；所有可见文字 ≥16px。
+4. 20 条夹具全部逐条渲染：超长中英文地图/道具/丢法名、1115 字多段长文本（空行/Tab/长 URL/长 token）、`<script>`/`<b>`/`& < > " '` 原样显示且不注入、emoji/日文、极短文本；11 张图（宽/竖/方/透明/WebP/GIF/大图/卡片）自然尺寸正确、`object-fit: contain` 不变形；透明 PNG 保留 alpha；GIF 实际播放（页面截图像素变化）；缺图回退稳定；树中当前文件始终是唯一 `aria-current` 且祖先标记正确。
+5. 灯箱：点击打开、Esc / 关闭按钮 / 点击背景关闭、关闭后焦点回到图片按钮、图片按原始宽高比完整适配视口（1440 与 390）；通过树选中对应丢法。
+6. 深链：从真实树点击得到 hash；新标签页打开 + 刷新恢复，且**只展开活动路径**；`hashchange` 切换会展开目标路径并**保留已打开的其他分支**；不存在/过期/未知道具的 hash 回退到第一条并规范化 hash（仅展开第一条路径）。
+7. 空库：树只显示 `—` 占位（无任何 map/side/utility/file 行）、右侧 `暂无道具`、旧扁平导航不存在、无破版、后台入口本地可见、1440/390 截图。
+8. 移动端 390：树初始只展开活动路径；`.nav` 封顶 400px 且内部滚动；点最后一张地图时自动滚动只发生在 `.nav`（页面 `scrollY` 保持 0）；四层点击；长文本/长名称/特殊字符/竖图/缺图全部无横向溢出、可滚动阅读。
+9. GitHub Pages 子路径模拟：用静态服务器把临时 `docs/` 挂在 `/CSUtility/`，并用 `--host-resolver-rules` 把 `wkk66d.github.io` 映射到本机（非 localhost 主机）——验证数据/图片/样式/脚本都从 `/CSUtility/` 相对路径加载、深链与刷新可用、缺图回退可用、**「道具池管理」入口在 GitHub Pages 主机上隐藏**。
 
 ### `admin.test.mjs`（管理后台）
 
@@ -67,6 +69,7 @@ npm --prefix tests run ui
 ## 截图（`qa-artifacts/`，git-ignored）
 
 - `site-populated-1440.png`、`site-dust2-1440.png`、`site-missing-image-1440.png`、`site-long-names-1440.png`、`site-special-chars-1440.png`、`site-sidebar-bottom-1440.png`
+- 文件夹树：`site-tree-collapsed-ancestor-1440.png`、`site-tree-collapsed-map-1440.png`、`site-tree-keyboard-1440.png`、`site-tree-*.png`
 - `site-viewport-{width}x{height}.png`（6 个视口）、`site-mobile-full-390.png`
 - `site-img-*.png`（宽/竖/方/透明/WebP/GIF/大图/缺图/长文本/特殊字符/空白/短文本/长名称）、`site-lightbox-*.png`
 - `site-empty-1440x900.png`、`site-empty-390x844.png`、`site-pages-subpath-*.png`
