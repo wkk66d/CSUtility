@@ -17,6 +17,10 @@ const els = {
   lightboxClose: document.getElementById('lightbox-close'),
   lightboxFigure: document.getElementById('lightbox-figure'),
   lightboxImage: document.getElementById('lightbox-image'),
+  lightboxControls: document.getElementById('lightbox-controls'),
+  lightboxPrev: document.getElementById('lightbox-prev'),
+  lightboxNext: document.getElementById('lightbox-next'),
+  lightboxCounter: document.getElementById('lightbox-counter'),
 };
 
 const state = {
@@ -39,6 +43,9 @@ const tree = {
 };
 
 let lightboxTrigger = null;
+let lightboxItems = []; // valid loaded gallery entries at open time
+let lightboxIndex = 0;
+let lightboxProfile = null;
 
 const isLocalHost = ['localhost', '127.0.0.1', '[::1]', '::1'].includes(location.hostname);
 
@@ -78,12 +85,24 @@ function normalizeItem(raw) {
   const utility = text(raw.utility);
   const throwName = text(raw.throwName);
   if (!map || !utility || !throwName || !SIDE_ORDER.includes(side)) return null;
+
+  // Canonical `images: string[]`; legacy rows carry a single `image` string.
+  // Non-string / empty entries are dropped and order is preserved.
+  let imageList = [];
+  if (Array.isArray(raw.images)) {
+    imageList = raw.images.filter((value) => typeof value === 'string' && value.trim() !== '').map((value) => value.trim());
+  } else if (typeof raw.images === 'string' && raw.images.trim() !== '') {
+    imageList = [raw.images.trim()];
+  } else if (typeof raw.image === 'string' && raw.image.trim() !== '') {
+    imageList = [raw.image.trim()];
+  }
+
   return {
     map,
     side,
     utility,
     throwName,
-    image: typeof raw.image === 'string' ? raw.image.trim() : '',
+    images: imageList,
     text: typeof raw.text === 'string' ? raw.text : '',
   };
 }
@@ -484,36 +503,147 @@ function handleFileClick(file) {
 
 /* ---------- Detail rendering ---------- */
 
-function setupImage(article, profile) {
-  const button = article.querySelector('.image-button');
-  const fallback = article.querySelector('.image-fallback');
-  const description = `${profile.utility} · ${profile.throwName}`;
+// Builds one fallback card (used for zero images and when every image fails).
+function createFallbackCard(index) {
+  const figure = createEl('figure', 'image-card');
+  figure.dataset.imageIndex = String(index);
+  figure.dataset.imageState = 'empty';
 
-  if (!profile.image) {
-    button.hidden = true;
-    fallback.hidden = false;
+  const fallback = createEl('div', 'image-fallback');
+  const mark = createEl('span', 'image-fallback-mark');
+  mark.setAttribute('aria-hidden', 'true');
+  fallback.append(mark, createEl('span', undefined, '图片暂缺'));
+  figure.append(fallback);
+  return figure;
+}
+
+// When every image in a multi-image gallery failed, keep exactly one fallback card.
+function collapseFailedGallery(galleryState) {
+  const keep = galleryState.cards[0];
+  for (const card of galleryState.cards) {
+    if (card !== keep) card.figure.remove();
+  }
+  galleryState.cards = keep ? [keep] : [];
+  galleryState.gallery.dataset.imageCount = String(galleryState.cards.length);
+  galleryState.gallery.dataset.validCount = '0';
+}
+
+// Section 02: stacked 16:9 cards, one per image. Each card resolves independently:
+// loaded → clickable image; failed → 图片暂缺 fallback; all failed → one fallback card.
+function setupGallery(article, profile) {
+  const gallery = article.querySelector('.image-gallery');
+  const description = `${profile.utility} · ${profile.throwName}`;
+  const sources = profile.images;
+  const galleryState = {
+    profile,
+    description,
+    gallery,
+    cards: [],
+    pending: 0,
+    valid: 0,
+    total: sources.length,
+  };
+
+  const updateCounts = () => {
+    gallery.dataset.imageCount = String(gallery.children.length);
+    gallery.dataset.validCount = String(galleryState.valid);
+  };
+
+  if (sources.length === 0) {
+    gallery.append(createFallbackCard(0));
+    updateCounts();
     return;
   }
 
-  button.setAttribute('aria-label', `查看大图：${description}`);
+  galleryState.pending = sources.length;
+  const multi = sources.length > 1;
 
-  const image = document.createElement('img');
-  image.className = 'profile-image';
-  image.alt = `${description} 示意图`;
-  image.decoding = 'async';
-  image.draggable = false;
-  image.addEventListener(
-    'error',
-    () => {
+  sources.forEach((src, index) => {
+    const figure = createEl('figure', 'image-card');
+    figure.dataset.imageIndex = String(index);
+    figure.dataset.imageState = 'pending';
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'image-button';
+    button.dataset.imageIndex = String(index);
+    button.setAttribute(
+      'aria-label',
+      multi
+        ? `查看大图（第 ${index + 1} 张，共 ${sources.length} 张）：${description}`
+        : `查看大图：${description}`
+    );
+
+    const fallback = createEl('div', 'image-fallback');
+    fallback.hidden = true;
+    const mark = createEl('span', 'image-fallback-mark');
+    mark.setAttribute('aria-hidden', 'true');
+    fallback.append(mark, createEl('span', undefined, '图片暂缺'));
+    figure.append(button, fallback);
+
+    const card = { index, src, loaded: false, failed: false, figure, button, fallback, image: null };
+
+    const image = document.createElement('img');
+    image.className = 'profile-image';
+    image.alt = multi
+      ? `${description} 示意图（第 ${index + 1} 张，共 ${sources.length} 张）`
+      : `${description} 示意图`;
+    image.decoding = 'async';
+    image.draggable = false;
+    card.image = image;
+    button.append(image);
+
+    const markFailed = () => {
+      if (card.loaded || card.failed) return;
+      card.failed = true;
+      galleryState.pending -= 1;
+      figure.dataset.imageState = 'failed';
       button.hidden = true;
       fallback.hidden = false;
-    },
-    { once: true }
-  );
+      updateCounts();
+      if (galleryState.pending === 0 && galleryState.valid === 0) {
+        collapseFailedGallery(galleryState);
+      }
+    };
 
-  button.append(image);
-  button.addEventListener('click', () => openLightbox(profile, button));
-  image.src = profile.image;
+    image.addEventListener('load', () => {
+      if (card.loaded || card.failed) return;
+      if (image.naturalWidth <= 0 || image.naturalHeight <= 0) {
+        markFailed();
+        return;
+      }
+      card.loaded = true;
+      galleryState.pending -= 1;
+      galleryState.valid += 1;
+      figure.dataset.imageState = 'loaded';
+      updateCounts();
+    });
+    image.addEventListener('error', markFailed);
+    button.addEventListener('click', () => openGalleryLightbox(galleryState, card));
+
+    galleryState.cards.push(card);
+    gallery.append(figure);
+    image.src = src;
+  });
+
+  updateCounts();
+}
+
+// Only loaded cards join the lightbox gallery; the clicked card decides the start index.
+function openGalleryLightbox(galleryState, card) {
+  if (els.lightbox.open || !card.loaded || card.failed) return;
+  const valid = galleryState.cards.filter(
+    (candidate) =>
+      candidate.loaded &&
+      !candidate.failed &&
+      candidate.image &&
+      candidate.image.complete &&
+      candidate.image.naturalWidth > 0 &&
+      candidate.image.naturalHeight > 0
+  );
+  const index = valid.indexOf(card);
+  if (index < 0 || valid.length === 0) return;
+  openLightbox(galleryState.profile, valid.map((candidate) => candidate.src), index, card.button);
 }
 
 function renderDetail(profile) {
@@ -527,7 +657,7 @@ function renderDetail(profile) {
   article.querySelector('.throw-name').textContent = profile.throwName;
   article.querySelector('.profile-text').textContent = profile.text;
 
-  setupImage(article, profile);
+  setupGallery(article, profile);
   els.view.replaceChildren(fragment);
   document.title = `${profile.utility} · ${profile.throwName} | CSUtility`;
 }
@@ -618,14 +748,15 @@ function handleHashChange() {
   applySelection(selection, { updateHash: true });
 }
 
-/* ---------- Lightbox ---------- */
+/* ---------- Lightbox (single image or multi-image gallery) ---------- */
 
 function sizeLightboxImage() {
   const image = els.lightboxImage;
   const fitWidth = Math.max(160, Math.min(1120, window.innerWidth * 0.88) - LIGHTBOX_PAD);
+  // Leave room at the bottom for the gallery controls (prev / counter / next).
   const fitHeight = Math.max(
     120,
-    Math.min(window.innerHeight - 150, window.innerHeight * 0.78, 720) - LIGHTBOX_PAD
+    Math.min(window.innerHeight - 170, window.innerHeight * 0.78, 720) - LIGHTBOX_PAD
   );
 
   let width = fitWidth;
@@ -643,39 +774,81 @@ function sizeLightboxImage() {
   els.lightboxFigure.style.height = `${Math.round(height + LIGHTBOX_PAD)}px`;
 }
 
-function openLightbox(profile, trigger) {
-  if (els.lightbox.open) return;
-
-  lightboxTrigger = trigger;
-  const description = `${profile.utility} · ${profile.throwName}`;
-
-  els.lightbox.setAttribute('aria-label', `图片预览：${description}`);
-  els.lightboxImage.alt = `${description} 示意图`;
-  els.lightboxFigure.style.width = '';
-  els.lightboxFigure.style.height = '';
-  els.lightboxImage.src = profile.image;
-
-  document.body.classList.add('is-locked');
-  els.lightbox.showModal();
-  sizeLightboxImage();
-  els.lightboxClose.focus({ preventScroll: true });
-}
-
 function closeLightbox() {
   if (els.lightbox.open) els.lightbox.close();
 }
 
+// Renders the lightbox image at `index` (wrapped) and updates labels/counter/controls.
+function showLightboxImage(index) {
+  const total = lightboxItems.length;
+  if (total === 0 || !lightboxProfile) return;
+
+  lightboxIndex = ((index % total) + total) % total;
+  const description = `${lightboxProfile.utility} · ${lightboxProfile.throwName}`;
+  const current = lightboxIndex + 1;
+  const multi = total > 1;
+
+  els.lightbox.setAttribute(
+    'aria-label',
+    multi ? `图片预览（${current} / ${total}）：${description}` : `图片预览：${description}`
+  );
+  els.lightbox.dataset.index = String(current);
+  els.lightbox.dataset.total = String(total);
+  els.lightboxImage.alt = multi
+    ? `${description} 示意图（第 ${current} 张，共 ${total} 张）`
+    : `${description} 示意图`;
+  els.lightboxImage.src = lightboxItems[lightboxIndex];
+  els.lightboxFigure.style.width = '';
+  els.lightboxFigure.style.height = '';
+
+  if (multi) {
+    els.lightboxControls.hidden = false;
+    els.lightboxCounter.textContent = `${current} / ${total}`;
+    els.lightboxCounter.dataset.current = String(current);
+    els.lightboxCounter.dataset.total = String(total);
+  } else {
+    els.lightboxControls.hidden = true;
+  }
+
+  sizeLightboxImage();
+}
+
+function stepLightbox(delta) {
+  if (!els.lightbox.open || lightboxItems.length < 2) return;
+  showLightboxImage(lightboxIndex + delta);
+}
+
+function openLightbox(profile, items, index, trigger) {
+  if (els.lightbox.open || !items || items.length === 0) return;
+
+  lightboxProfile = profile;
+  lightboxItems = items;
+  lightboxIndex = Math.min(Math.max(index, 0), items.length - 1);
+  lightboxTrigger = trigger;
+
+  document.body.classList.add('is-locked');
+  els.lightbox.showModal();
+  showLightboxImage(lightboxIndex);
+  els.lightboxClose.focus({ preventScroll: true });
+}
+
 function initLightbox() {
   els.lightboxClose.addEventListener('click', closeLightbox);
+  els.lightboxPrev.addEventListener('click', () => stepLightbox(-1));
+  els.lightboxNext.addEventListener('click', () => stepLightbox(1));
 
   // The dialog covers the viewport; any click that lands on the dialog itself
-  // (not on the close button or the image plate) is a backdrop click.
+  // (not on the close button, image plate or gallery controls) is a backdrop click.
   els.lightbox.addEventListener('click', (event) => {
     if (event.target === els.lightbox) closeLightbox();
   });
 
   els.lightbox.addEventListener('close', () => {
     document.body.classList.remove('is-locked');
+    lightboxItems = [];
+    lightboxProfile = null;
+    lightboxIndex = 0;
+    els.lightboxControls.hidden = true;
     const trigger = lightboxTrigger;
     lightboxTrigger = null;
     if (trigger && trigger.isConnected) trigger.focus({ preventScroll: true });
@@ -687,6 +860,19 @@ function initLightbox() {
 
   els.lightboxImage.addEventListener('error', () => {
     if (els.lightbox.open) closeLightbox();
+  });
+
+  // Arrow keys navigate the gallery (wrapping); single-image lightbox ignores them.
+  document.addEventListener('keydown', (event) => {
+    if (!els.lightbox.open || lightboxItems.length < 2) return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      stepLightbox(-1);
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      stepLightbox(1);
+    }
   });
 
   window.addEventListener('resize', () => {

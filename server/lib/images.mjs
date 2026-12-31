@@ -4,15 +4,31 @@ import path from 'node:path';
 import { HttpError } from './errors.mjs';
 
 /**
- * Image handling for the utility pool.
+ * Image handling for the utility pool (multi-image capable).
  *
- * Uploads arrive as `imageDataUrl` strings, are validated strictly (declared
- * MIME + magic bytes + size), and are written under
- * <docs>/assets/images/uploads/<uuid>.<ext>. Seed images under
- * docs/assets/images/ (e.g. curated SVGs) are never touched by cleanup.
+ * Each utility profile owns an ordered `images: string[]`. Uploads arrive as
+ * image data URL strings (POST: `imageDataUrls`, PUT: `imageDataUrls`; the
+ * legacy single `imageDataUrl` is still accepted), are validated strictly
+ * (declared MIME + magic bytes + per-image size), and are written under
+ * <docs>/assets/images/uploads/<uuid>.<ext>.
+ *
+ * Limits (see also config.mjs):
+ * - each decoded image: <= 12 MiB (MAX_IMAGE_BYTES)
+ * - new images per request: <= 64 MiB decoded in total
+ *   (MAX_NEW_IMAGES_TOTAL_BYTES); kept existing images do not count
+ * - request body: <= 96 MiB (config.mjs MAX_BODY_BYTES)
+ *
+ * Cleanup only ever deletes files under uploads/ with an allowed image
+ * extension that are no longer referenced by any item. Seed images under
+ * docs/assets/images/ (e.g. curated SVGs) are never touched.
  */
 
 export const UPLOAD_REL_PREFIX = 'assets/images/uploads/';
+
+/** Per-image decoded size limit. */
+export const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
+/** Total decoded size of NEW images in one request (kept images excluded). */
+export const MAX_NEW_IMAGES_TOTAL_BYTES = 64 * 1024 * 1024;
 
 /** MIME -> on-disk extension. JPEG always becomes `.jpg`. */
 export const IMAGE_MIME = {
@@ -30,7 +46,7 @@ const UPLOAD_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const CLEANABLE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif']);
 
 function imageFieldError(message, { status = 400 } = {}) {
-  return new HttpError(status, message, { fields: { imageDataUrl: message } });
+  return new HttpError(status, message, { fields: { imageDataUrls: message } });
 }
 
 /** Detect the actual image kind from magic bytes (never from the file name). */
@@ -90,7 +106,7 @@ export function detectImageKind(buffer) {
  * @returns {{ buffer: Buffer, mime: string, ext: string, kind: string, bytes: number }}
  * @throws {HttpError} 400 invalid data / magic mismatch, 413 too large
  */
-export function validateImageDataUrl(input, { maxBytes }) {
+export function validateImageDataUrl(input, { maxBytes = MAX_IMAGE_BYTES } = {}) {
   if (input === undefined || input === null || (typeof input === 'string' && input.trim() === '')) {
     throw imageFieldError('请上传图片示意（必填）');
   }
@@ -216,7 +232,14 @@ export async function cleanupUnreferencedImage(imagePath, remainingItems, upload
   const absPath = uploadPathFromImage(imagePath, uploadsDir);
   if (!absPath) return false;
   const targetRef = normalizeImageRef(imagePath);
-  const stillReferenced = remainingItems.some((item) => normalizeImageRef(item.image) === targetRef);
+  // Canonical items carry `images: string[]`; legacy items may still carry
+  // `image: string` (e.g. directly written fixture data in tests).
+  const stillReferenced = remainingItems.some((item) => {
+    if (item && Array.isArray(item.images)) {
+      return item.images.some((candidate) => normalizeImageRef(candidate) === targetRef);
+    }
+    return normalizeImageRef(item && item.image) === targetRef;
+  });
   if (stillReferenced) return false;
   try {
     await fs.unlink(absPath);

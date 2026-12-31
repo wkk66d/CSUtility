@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { MAX_IMAGE_BYTES, MAX_NEW_IMAGES_TOTAL_BYTES } from './images.mjs';
 
 /** Absolute path to the `server/` directory. */
 export const SERVER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -11,10 +12,21 @@ export const DEFAULT_PAGES_URL = 'https://wkk66d.github.io/CSUtility/';
 
 export const DEFAULT_HOST = '127.0.0.1';
 export const DEFAULT_PORT = 4173;
-/** Base64 of a 12 MiB image is 16 MiB by itself; leave room for JSON + long text. */
-export const MAX_BODY_BYTES = 17 * 1024 * 1024;
-export const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
+
+/**
+ * Multi-image limits (iteration 4):
+ * - 1..12 images per utility profile.
+ * - Each uploaded image: <= 12 MiB decoded (magic/MIME checked in images.mjs).
+ * - New images in one request: <= 64 MiB decoded in total. Images that are
+ *   kept (existing `images` on PUT) do NOT count toward this budget.
+ * - Request body: <= 96 MiB (base64 inflates 64 MiB of new images to ~86 MiB;
+ *   96 MiB leaves room for JSON + 20 000-char text + up to 12 data URLs).
+ */
+export const MAX_IMAGES = 12;
+export const MAX_BODY_BYTES = 96 * 1024 * 1024;
 export const PUBLISH_TIMEOUT_MS = 120_000;
+
+export { MAX_IMAGE_BYTES, MAX_NEW_IMAGES_TOTAL_BYTES };
 
 function nonEmpty(value) {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : '';
@@ -66,8 +78,10 @@ export function loadConfig(env = process.env) {
     adminDir: ADMIN_PUBLIC_DIR,
     dataFile: path.join(docsDir, 'data', 'utilities.json'),
     uploadsDir: path.join(docsDir, 'assets', 'images', 'uploads'),
-    maxBodyBytes: MAX_BODY_BYTES,
+    maxImages: MAX_IMAGES,
     maxImageBytes: MAX_IMAGE_BYTES,
+    maxNewImagesTotalBytes: MAX_NEW_IMAGES_TOTAL_BYTES,
+    maxBodyBytes: MAX_BODY_BYTES,
     publishTimeoutMs: PUBLISH_TIMEOUT_MS,
   };
 }

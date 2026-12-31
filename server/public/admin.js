@@ -4,7 +4,9 @@
    ========================================================================== */
 
 const API = '/api';
+const MAX_IMAGES = 12;
 const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
+const MAX_NEW_TOTAL_BYTES = 64 * 1024 * 1024;
 const MAX_TEXT_CHARS = 20000;
 const LIMITS = { map: 80, utility: 120, throwName: 120, text: 20000 };
 const CONTROL_CHARS_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/;
@@ -13,7 +15,7 @@ const FIELD_LABELS = {
   side: '阵营',
   utility: '道具名',
   throwName: '丢法名',
-  imageDataUrl: '图片示意',
+  imageDataUrls: '图片示意',
   text: '文字补充',
 };
 const SIDE_LABEL = { CT: 'CT', T: 'T' };
@@ -77,15 +79,10 @@ const el = {
   imageReq: $('image-req'),
   imageModeNote: $('image-mode-note'),
   hintImage: $('hint-image'),
-  imagePreview: $('image-preview'),
-  previewImg: $('preview-img'),
-  previewFallback: $('preview-fallback'),
-  previewFallbackTitle: $('preview-fallback-title'),
-  previewFallbackText: $('preview-fallback-text'),
-  previewState: $('preview-state'),
-  previewName: $('preview-name'),
-  replaceImageBtn: $('replace-image-btn'),
-  removeImageBtn: $('remove-image-btn'),
+  imageCount: $('image-count'),
+  addImagesBtn: $('add-images-btn'),
+  addImagesLabel: $('add-images-label'),
+  imageCards: $('image-cards'),
   cancelEditBtn: $('cancel-edit-btn'),
   submitBtn: $('submit-btn'),
   submitLabel: $('submit-btn-label'),
@@ -115,10 +112,10 @@ const FIELD_UI = {
   side: { control: () => el.sideGroup, error: $('err-side') },
   utility: { control: () => el.utilityInput, error: $('err-utility') },
   throwName: { control: () => el.throwInput, error: $('err-throwName') },
-  imageDataUrl: { control: () => el.imageInput, error: $('err-imageDataUrl') },
+  imageDataUrls: { control: () => el.imageInput, error: $('err-imageDataUrls') },
   text: { control: () => el.textInput, error: $('err-text') },
 };
-const FIELD_FOCUS_ORDER = ['map', 'side', 'utility', 'throwName', 'imageDataUrl', 'text'];
+const FIELD_FOCUS_ORDER = ['map', 'side', 'utility', 'throwName', 'imageDataUrls', 'text'];
 
 const state = {
   items: [],
@@ -126,8 +123,8 @@ const state = {
   listError: '',
   editingId: null,
   editingItem: null,
-  existingImage: '',
-  pendingImage: null, // { dataUrl, name, size, mime }
+  existingImages: [], // ordered relative paths kept from the item being edited
+  pendingImages: [], // ordered new images: { dataUrl, name, size, mime, ext }
   saving: false,
   publishing: false,
   deleting: false,
@@ -189,6 +186,13 @@ function assetUrl(imagePath) {
     .split('/')
     .map((segment) => encodeURIComponent(segment))
     .join('/')}`;
+}
+
+/** Canonical images array of an item (defensive fallback for legacy payloads). */
+function itemImages(item) {
+  if (item && Array.isArray(item.images)) return item.images.filter((path) => typeof path === 'string');
+  if (item && typeof item.image === 'string') return [item.image];
+  return [];
 }
 
 function prefersReducedMotion() {
@@ -562,8 +566,10 @@ function buildRow(item, isEditing) {
     img.hidden = false;
     fallback.hidden = true;
   });
-  if (typeof item.image === 'string' && item.image.trim() !== '') {
-    img.src = assetUrl(item.image);
+  const rowImages = itemImages(item);
+  const firstImage = rowImages.find((path) => typeof path === 'string' && path.trim() !== '');
+  if (firstImage) {
+    img.src = assetUrl(firstImage);
   } else {
     img.hidden = true;
     fallback.hidden = false;
@@ -606,6 +612,16 @@ function buildRow(item, isEditing) {
   throwSpan.className = 'row-throw';
   throwSpan.textContent = item.throwName || '—';
   meta.append(sideChip, mapSpan, dot, throwSpan);
+  if (rowImages.length > 1) {
+    const countDot = document.createElement('span');
+    countDot.className = 'row-dot';
+    countDot.setAttribute('aria-hidden', 'true');
+    countDot.textContent = '·';
+    const countSpan = document.createElement('span');
+    countSpan.className = 'row-image-count';
+    countSpan.textContent = `${rowImages.length} 张图`;
+    meta.append(countDot, countSpan);
+  }
   main.appendChild(meta);
 
   const actions = document.createElement('div');
@@ -776,8 +792,14 @@ function showFormErrors({ error, fields = null, detail = '' }, { focus = true } 
   for (const [field, rawMessage] of fieldEntries) {
     const message = typeof rawMessage === 'string' ? rawMessage.trim() : '';
     if (!message) continue;
-    if (FIELD_UI[field]) fieldMap.set(field, message);
-    else unknownMessages.push(message);
+    // Both image error keys share the multi-image manager + #err-imageDataUrls.
+    const mappedField = field === 'keepImages' || field === 'imageDataUrl' ? 'imageDataUrls' : field;
+    if (FIELD_UI[mappedField]) {
+      const existing = fieldMap.get(mappedField);
+      fieldMap.set(mappedField, existing ? `${existing}；${message}` : message);
+    } else {
+      unknownMessages.push(message);
+    }
   }
 
   for (const field of FIELD_FOCUS_ORDER) {
@@ -827,12 +849,11 @@ function renderEditorMode() {
   el.editorEyebrow.textContent = isEdit ? '编辑 Profile' : '新增 Profile';
   el.editorTitle.textContent = isEdit ? '编辑道具' : '新增道具';
   el.editorSub.textContent = isEdit
-    ? '修改关键词、文字或替换图片后保存；不选择新图片时会保留当前图片。保存时所有字段都会重新校验。'
-    : '填写地图、阵营、道具名与丢法名，上传图片示意并补充文字，保存后自动生成一条道具 Profile。';
+    ? '修改关键词、文字或图片后保存；新增/移除图片在保存后生效，未改动图片时会保留当前图片。保存时所有字段都会重新校验。'
+    : '填写地图、阵营、道具名与丢法名，上传 1–12 张图片示意并补充文字，保存后自动生成一条道具 Profile。';
   el.submitLabel.textContent = state.saving ? '保存中…' : isEdit ? '保存修改' : '保存并生成 Profile';
   el.cancelEditBtn.hidden = !isEdit;
   el.editorProfile.hidden = !isEdit;
-  el.imageReq.hidden = isEdit;
   el.editorPanel.setAttribute('aria-busy', state.saving ? 'true' : 'false');
 
   if (isEdit && state.editingItem) {
@@ -862,70 +883,139 @@ function resetImageInput() {
   el.imageInput.value = '';
 }
 
-function setPreviewImage({ src, kind, name }) {
-  el.previewImg.hidden = false;
-  el.previewFallback.hidden = true;
-  el.previewImg.alt = name ? `图片示意预览：${name}` : '图片示意预览';
-  el.previewImg.onload = () => {
-    el.previewImg.hidden = false;
-    el.previewFallback.hidden = true;
+function imageModeCopy() {
+  const isEdit = Boolean(state.editingId);
+  return {
+    note: isEdit
+      ? `至少保留或添加 1 张，最多 ${MAX_IMAGES} 张 · 单张 ≤ 12 MB · 单次新增合计 ≤ 64 MB`
+      : `至少 1 张，最多 ${MAX_IMAGES} 张 · 单张 ≤ 12 MB · 单次新增合计 ≤ 64 MB`,
+    hint: isEdit
+      ? '支持 PNG / JPEG / WebP / GIF / AVIF，任意尺寸与比例；新图片会追加在当前图片之后，移除当前图片在保存后生效。'
+      : '支持 PNG / JPEG / WebP / GIF / AVIF，任意尺寸与比例；可一次选择或拖入多张图片。',
   };
-  el.previewImg.onerror = () => {
-    el.previewImg.hidden = true;
-    el.previewFallback.hidden = false;
-    el.previewFallbackTitle.textContent = kind === 'existing' ? '当前图片无法加载' : '图片预览加载失败';
-    el.previewFallbackText.textContent =
-      kind === 'existing'
-        ? `文件可能不存在或无法读取：${name || '未知路径'}。选择新图片即可替换。`
-        : '请重新选择图片文件。';
-  };
-  el.previewImg.removeAttribute('src');
-  el.previewImg.src = src;
 }
 
-function renderImageArea() {
-  const isEdit = Boolean(state.editingId);
-  const pending = state.pendingImage;
-  const existing = state.existingImage;
+function setCardImage(img, fallback, fallbackTitle, fallbackText, src, kind) {
+  img.hidden = false;
+  fallback.hidden = true;
+  img.onload = () => {
+    img.hidden = false;
+    fallback.hidden = true;
+  };
+  img.onerror = () => {
+    img.hidden = true;
+    fallback.hidden = false;
+    fallbackTitle.textContent = kind === 'existing' ? '图片无法加载' : '预览加载失败';
+    fallbackText.textContent = kind === 'existing' ? '文件可能不存在或无法读取' : '请重新选择图片';
+  };
+  img.removeAttribute('src');
+  img.src = src;
+}
 
-  el.imageReq.hidden = isEdit;
-  el.imageModeNote.textContent = isEdit
-    ? '可选 · 不选择新文件则保留当前图片'
-    : '必填 · 支持 PNG / JPEG / WebP / GIF / AVIF，单张不超过 12 MB';
-  el.hintImage.textContent = isEdit
-    ? '支持任意尺寸与比例，最大 12 MB；选择新文件会替换当前图片。'
-    : '支持任意尺寸与比例，最大 12 MB；可直接拖入图片。';
-  el.dropzone.classList.toggle('has-image', Boolean(pending || existing));
+/**
+ * Build one ordered image card. `entry` is either
+ *   { kind: 'existing', index, path } or { kind: 'pending', index, pending }.
+ * Cards expose data-kind / data-index on `.image-card` and `.image-card-remove`.
+ */
+function buildImageCard(entry) {
+  const isExisting = entry.kind === 'existing';
+  const li = document.createElement('li');
+  li.className = 'image-card';
+  li.dataset.kind = entry.kind;
+  li.dataset.index = String(entry.index);
+  if (isExisting) li.dataset.path = entry.path;
+  else li.dataset.name = entry.pending.name;
 
-  const showPreview = Boolean(pending || existing);
-  el.imagePreview.hidden = !showPreview;
-  if (!showPreview) {
-    el.previewImg.hidden = true;
-    el.previewImg.removeAttribute('src');
-    el.previewFallback.hidden = true;
-    el.previewState.textContent = '';
-    el.previewState.className = 'preview-state';
-    el.previewName.textContent = '';
-    el.removeImageBtn.hidden = true;
-    return;
-  }
+  const media = document.createElement('div');
+  media.className = 'image-card-media';
+  const img = document.createElement('img');
+  img.className = 'image-card-img';
+  img.alt = '';
+  img.decoding = 'async';
+  const fallback = document.createElement('div');
+  fallback.className = 'image-card-fallback';
+  fallback.hidden = true;
+  fallback.appendChild(makeSvgIcon(THUMB_FALLBACK_ICON));
+  const fallbackTitle = document.createElement('strong');
+  const fallbackText = document.createElement('span');
+  fallback.append(fallbackTitle, fallbackText);
+  media.append(img, fallback);
 
-  if (pending) {
-    el.previewState.textContent = '新图片（待保存）';
-    el.previewState.className = 'preview-state is-pending';
-    el.previewName.textContent = `${pending.name} · ${formatBytes(pending.size)}${
-      isEdit && existing ? ' · 保存后替换当前图片' : ' · 保存时上传'
-    }`;
-    el.removeImageBtn.hidden = false;
-    el.removeImageBtn.textContent = isEdit && existing ? '移除新图片' : '移除选择';
-    setPreviewImage({ src: pending.dataUrl, kind: 'pending', name: pending.name });
+  const body = document.createElement('div');
+  body.className = 'image-card-body';
+  const stateEl = document.createElement('span');
+  stateEl.className = isExisting ? 'image-card-state' : 'image-card-state is-pending';
+  stateEl.textContent = isExisting ? '当前图片' : '新图片（待保存）';
+  const metaEl = document.createElement('span');
+  metaEl.className = 'image-card-meta';
+  const order = `第 ${entry.index + 1} 张`;
+
+  if (isExisting) {
+    img.alt = `当前图片 ${entry.index + 1}：${entry.path}`;
+    metaEl.textContent = `${order} · ${entry.path}`;
+    setCardImage(img, fallback, fallbackTitle, fallbackText, assetUrl(entry.path), 'existing');
   } else {
-    el.previewState.textContent = '当前图片';
-    el.previewState.className = 'preview-state is-current';
-    el.previewName.textContent = typeof existing === 'string' ? existing : '';
-    el.removeImageBtn.hidden = true;
-    setPreviewImage({ src: assetUrl(existing), kind: 'existing', name: existing });
+    const pending = entry.pending;
+    img.alt = `新图片 ${entry.index + 1}：${pending.name}`;
+    metaEl.textContent = `${order} · ${pending.name} · ${formatBytes(pending.size)} · 保存时上传`;
+    setCardImage(img, fallback, fallbackTitle, fallbackText, pending.dataUrl, 'pending');
   }
+
+  const actions = document.createElement('div');
+  actions.className = 'image-card-actions';
+  const removeBtn = document.createElement('button');
+  removeBtn.type = 'button';
+  removeBtn.className = 'image-card-remove';
+  removeBtn.dataset.action = 'remove-image';
+  removeBtn.dataset.kind = entry.kind;
+  removeBtn.dataset.index = String(entry.index);
+  if (isExisting) removeBtn.dataset.path = entry.path;
+  removeBtn.textContent = '移除';
+  removeBtn.setAttribute(
+    'aria-label',
+    `移除第 ${entry.index + 1} 张${isExisting ? '当前图片' : '新图片（待保存）'}：${
+      isExisting ? entry.path : entry.pending.name
+    }`,
+  );
+  actions.appendChild(removeBtn);
+
+  body.append(stateEl, metaEl, actions);
+  li.append(media, body);
+  return li;
+}
+
+/**
+ * Render the multi-image manager: count, add button, ordered cards
+ * (existing kept images first, then pending new images), hints and empty state.
+ * Removing a card only mutates state; nothing is sent to the API until save.
+ */
+function renderImageManager() {
+  const existing = state.existingImages;
+  const pending = state.pendingImages;
+  const total = existing.length + pending.length;
+  const { note, hint } = imageModeCopy();
+
+  el.imageReq.hidden = false;
+  el.imageModeNote.textContent = note;
+  el.hintImage.textContent = hint;
+
+  el.imageCount.textContent = `${total} / ${MAX_IMAGES} 张`;
+  el.imageCount.classList.toggle('is-full', total >= MAX_IMAGES);
+  el.imageCount.classList.toggle('is-zero', total === 0);
+  el.dropzone.classList.toggle('has-image', total > 0);
+
+  const addLabel = total === 0 ? '添加图片' : '继续添加';
+  el.addImagesLabel.textContent = addLabel;
+  el.addImagesBtn.setAttribute('aria-label', addLabel);
+  el.addImagesBtn.disabled = state.saving || total >= MAX_IMAGES;
+
+  el.imageCards.hidden = total === 0;
+  const fragment = document.createDocumentFragment();
+  existing.forEach((path, index) => fragment.appendChild(buildImageCard({ kind: 'existing', index, path })));
+  pending.forEach((entry, index) =>
+    fragment.appendChild(buildImageCard({ kind: 'pending', index, pending: entry })),
+  );
+  el.imageCards.replaceChildren(fragment);
 }
 
 function populateForm(item) {
@@ -940,8 +1030,8 @@ function populateForm(item) {
 function resetToCreate({ focus = true } = {}) {
   state.editingId = null;
   state.editingItem = null;
-  state.existingImage = '';
-  state.pendingImage = null;
+  state.existingImages = [];
+  state.pendingImages = [];
   resetImageInput();
   clearErrors();
   el.form.reset();
@@ -952,7 +1042,7 @@ function resetToCreate({ focus = true } = {}) {
   setSide('CT');
   updateTextCounter();
   renderEditorMode();
-  renderImageArea();
+  renderImageManager();
   renderList();
   if (focus) focusEditor();
 }
@@ -961,13 +1051,13 @@ function loadItemIntoEditor(item) {
   if (state.saving || state.deleting) return;
   state.editingId = item.id;
   state.editingItem = item;
-  state.existingImage = typeof item.image === 'string' ? item.image : '';
-  state.pendingImage = null;
+  state.existingImages = itemImages(item);
+  state.pendingImages = [];
   resetImageInput();
   clearErrors();
   populateForm(item);
   renderEditorMode();
-  renderImageArea();
+  renderImageManager();
   renderList();
   focusEditor();
   scrollEditingRowIntoView();
@@ -1031,25 +1121,70 @@ function readFileAsDataUrl(file, mime) {
   });
 }
 
-async function handleImageFile(file) {
-  setFieldError('imageDataUrl', '');
+/**
+ * Validate + read a batch of selected/dropped files and append the accepted
+ * ones as pending images. Per-file limits (type, 12 MiB), the 12-image total
+ * and the 64 MiB pending-total budget are enforced here with readable inline
+ * errors; accepted files are still added when other files in the batch fail.
+ */
+async function handleImageFiles(fileList) {
+  if (state.saving) return;
+  const files = Array.from(fileList || []);
+  if (files.length === 0) return;
   clearBanner();
-  const check = validateImageFile(file);
-  if (!check.ok) {
-    setFieldError('imageDataUrl', check.error);
-    return;
+  setFieldError('imageDataUrls', '');
+
+  const errors = [];
+  let added = 0;
+  let pendingBytes = state.pendingImages.reduce((sum, entry) => sum + entry.size, 0);
+  const multi = files.length > 1;
+
+  for (let i = 0; i < files.length; i += 1) {
+    const file = files[i];
+    const prefix = multi ? `第 ${i + 1} 个文件（${file && file.name ? file.name : '未命名'}）：` : '';
+    const check = validateImageFile(file);
+    if (!check.ok) {
+      errors.push(`${prefix}${check.error}`);
+      continue;
+    }
+    const currentTotal = state.existingImages.length + state.pendingImages.length;
+    if (currentTotal >= MAX_IMAGES) {
+      errors.push(
+        multi
+          ? `最多 ${MAX_IMAGES} 张图片，已忽略剩余 ${files.length - i} 个文件`
+          : `最多 ${MAX_IMAGES} 张图片，请先移除部分图片后再添加`,
+      );
+      break;
+    }
+    if (pendingBytes + file.size > MAX_NEW_TOTAL_BYTES) {
+      errors.push(
+        `${prefix}新增图片合计不能超过 64 MB（已选 ${formatBytes(pendingBytes)}，本张 ${formatBytes(file.size)}）`,
+      );
+      continue;
+    }
+    try {
+      const dataUrl = await readFileAsDataUrl(file, check.mime);
+      state.pendingImages.push({
+        dataUrl,
+        name: file.name || `image.${check.ext}`,
+        size: file.size,
+        mime: check.mime,
+        ext: check.ext,
+      });
+      pendingBytes += file.size;
+      added += 1;
+    } catch (err) {
+      errors.push(`${prefix}${err && err.message ? err.message : '读取图片失败，请重新选择。'}`);
+    }
   }
-  try {
-    const dataUrl = await readFileAsDataUrl(file, check.mime);
-    state.pendingImage = {
-      dataUrl,
-      name: file.name || `image.${check.ext}`,
-      size: file.size,
-      mime: check.mime,
-    };
-    renderImageArea();
-  } catch (err) {
-    setFieldError('imageDataUrl', err && err.message ? err.message : '读取图片失败，请重新选择。');
+
+  if (added > 0) {
+    setFieldError('imageDataUrls', '');
+    clearBanner();
+    renderImageManager();
+  }
+  if (errors.length > 0) {
+    setFieldError('imageDataUrls', errors.join('；'));
   }
 }
 
@@ -1083,17 +1218,29 @@ function checkLength(field, value, errors) {
   }
 }
 
-function validateClient(values, isEdit) {
+function validateClient(values) {
   const errors = {};
   checkLength('map', values.map, errors);
   if (values.side !== 'CT' && values.side !== 'T') errors.side = '请选择阵营（CT 或 T）';
   checkLength('utility', values.utility, errors);
   checkLength('throwName', values.throwName, errors);
   checkLength('text', values.text, errors);
-  if (!isEdit && !state.pendingImage) {
-    errors.imageDataUrl = '请选择一张图片作为示意图';
-  } else if (state.pendingImage && state.pendingImage.size > MAX_IMAGE_BYTES) {
-    errors.imageDataUrl = '图片不能超过 12 MB，请压缩后重试';
+
+  const total = state.existingImages.length + state.pendingImages.length;
+  if (total < 1) {
+    errors.imageDataUrls = '请至少保留或添加 1 张图片作为示意图';
+  } else if (total > MAX_IMAGES) {
+    errors.imageDataUrls = `图片总数不能超过 ${MAX_IMAGES} 张（当前 ${total} 张），请移除部分图片后再保存`;
+  } else {
+    const oversized = state.pendingImages.find((entry) => entry.size > MAX_IMAGE_BYTES);
+    if (oversized) {
+      errors.imageDataUrls = `图片不能超过 12 MB（${oversized.name}：${formatBytes(oversized.size)}），请压缩后重试`;
+    } else {
+      const pendingBytes = state.pendingImages.reduce((sum, entry) => sum + entry.size, 0);
+      if (pendingBytes > MAX_NEW_TOTAL_BYTES) {
+        errors.imageDataUrls = `新增图片合计不能超过 64 MB（当前 ${formatBytes(pendingBytes)}），请移除部分新图片后再保存`;
+      }
+    }
   }
   return errors;
 }
@@ -1109,6 +1256,7 @@ function setSaving(saving) {
   el.emptyNewBtn.disabled = saving;
   el.submitBtn.classList.toggle('is-loading', saving);
   renderEditorMode();
+  renderImageManager();
   renderPublishButton();
 }
 
@@ -1119,7 +1267,7 @@ async function handleSubmit(event) {
   clearErrors();
   const isEdit = Boolean(state.editingId);
   const values = collectFormValues();
-  const errors = validateClient(values, isEdit);
+  const errors = validateClient(values);
   if (Object.keys(errors).length > 0) {
     showFormErrors({ error: '请检查标红的字段后再保存。', fields: errors }, { focus: true });
     return;
@@ -1132,7 +1280,14 @@ async function handleSubmit(event) {
     throwName: values.throwName,
     text: values.text,
   };
-  if (state.pendingImage) payload.imageDataUrl = state.pendingImage.dataUrl;
+  const newImageDataUrls = state.pendingImages.map((entry) => entry.dataUrl);
+  if (isEdit) {
+    // Existing kept images (in their current order) + appended new images.
+    payload.keepImages = [...state.existingImages];
+    payload.imageDataUrls = newImageDataUrls;
+  } else {
+    payload.imageDataUrls = newImageDataUrls;
+  }
 
   setSaving(true);
   let item = null;
@@ -1177,7 +1332,7 @@ async function handleSubmit(event) {
   }
 
   if (failure) {
-    // Keep every typed value and the selected image untouched.
+    // Keep every typed value and the selected images untouched.
     showFormErrors({ error: failure.error, fields: failure.fields, detail: failure.detail }, { focus: true });
     if (failure.notFound) {
       await Promise.allSettled([loadUtilities({ silent: true }), loadStatus()]);
@@ -1189,13 +1344,13 @@ async function handleSubmit(event) {
   // Success: the form now edits the persisted profile.
   state.editingId = item.id;
   state.editingItem = item;
-  state.existingImage = typeof item.image === 'string' ? item.image : '';
-  state.pendingImage = null;
+  state.existingImages = itemImages(item);
+  state.pendingImages = [];
   resetImageInput();
   clearErrors();
   populateForm(item);
   renderEditorMode();
-  renderImageArea();
+  renderImageManager();
   renderList();
   showToast(isEdit ? '修改已保存' : '道具 Profile 已生成', 'success');
   await Promise.allSettled([loadUtilities({ silent: true }), loadStatus()]);
@@ -1369,26 +1524,43 @@ function bindEvents() {
     updateTextCounter();
   });
 
-  // Image input + drag & drop.
+  // Multi-image input: multi-select, add button, per-card remove, drag & drop.
   el.imageInput.addEventListener('change', () => {
-    const file = el.imageInput.files && el.imageInput.files[0];
+    const files = el.imageInput.files ? Array.from(el.imageInput.files) : [];
     resetImageInput();
-    if (!file || state.saving) return;
-    void handleImageFile(file);
+    if (files.length === 0 || state.saving) return;
+    void handleImageFiles(files);
   });
 
-  el.replaceImageBtn.addEventListener('click', () => {
+  el.addImagesBtn.addEventListener('click', () => {
     if (state.saving) return;
+    const total = state.existingImages.length + state.pendingImages.length;
+    if (total >= MAX_IMAGES) {
+      setFieldError('imageDataUrls', `最多 ${MAX_IMAGES} 张图片，请先移除部分图片后再添加`);
+      return;
+    }
     el.imageInput.click();
   });
 
-  el.removeImageBtn.addEventListener('click', () => {
-    if (state.saving || !state.pendingImage) return;
-    state.pendingImage = null;
-    resetImageInput();
-    setFieldError('imageDataUrl', '');
+  el.imageCards.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target.closest('.image-card-remove') : null;
+    if (!target || state.saving) return;
+    const kind = target.dataset.kind;
+    const index = Number.parseInt(target.dataset.index || '', 10);
+    if (!Number.isInteger(index) || index < 0) return;
+    if (kind === 'existing') {
+      if (index >= state.existingImages.length) return;
+      state.existingImages.splice(index, 1);
+    } else if (kind === 'pending') {
+      if (index >= state.pendingImages.length) return;
+      state.pendingImages.splice(index, 1);
+    } else {
+      return;
+    }
+    // Removal only updates form state; nothing is sent to the API until save.
+    setFieldError('imageDataUrls', '');
     clearBanner();
-    renderImageArea();
+    renderImageManager();
   });
 
   for (const type of ['dragenter', 'dragover']) {
@@ -1411,8 +1583,8 @@ function bindEvents() {
     event.stopPropagation();
     el.dropzone.classList.remove('is-dragover');
     if (state.saving) return;
-    const files = event.dataTransfer && event.dataTransfer.files;
-    if (files && files.length > 0) void handleImageFile(files[0]);
+    const files = event.dataTransfer ? Array.from(event.dataTransfer.files || []) : [];
+    if (files.length > 0) void handleImageFiles(files);
   });
 
   // Dropping a file outside the dropzone must never navigate away from the page.
@@ -1471,7 +1643,7 @@ function bindEvents() {
 async function init() {
   bindEvents();
   renderEditorMode();
-  renderImageArea();
+  renderImageManager();
   updateTextCounter();
   renderPublishButton();
   renderList();

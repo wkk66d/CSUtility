@@ -630,6 +630,54 @@ export async function getSiteState(page) {
         navBold: document.querySelectorAll('.nav b, .sidebar b').length,
         totalScripts: document.querySelectorAll('script').length,
       },
+      gallery: (() => {
+        const gallery = document.querySelector('.image-gallery');
+        if (!gallery) return null;
+        const cards = [...gallery.querySelectorAll(':scope > .image-card')].map((card) => {
+          const button = card.querySelector('.image-button');
+          const fallback = card.querySelector('.image-fallback');
+          const img = card.querySelector('.profile-image');
+          const cs = img ? getComputedStyle(img) : null;
+          return {
+            index: Number(card.dataset.imageIndex),
+            state: card.dataset.imageState ?? null,
+            cardRect: rectOf(card),
+            button: button
+              ? {
+                  present: true,
+                  hidden: button.hidden,
+                  visible: button.getClientRects().length > 0,
+                  imageIndex: button.dataset.imageIndex ?? null,
+                  ariaLabel: button.getAttribute('aria-label'),
+                  rect: rectOf(button),
+                }
+              : null,
+            image: img
+              ? {
+                  src: img.getAttribute('src'),
+                  alt: img.alt,
+                  complete: img.complete,
+                  naturalWidth: img.naturalWidth,
+                  naturalHeight: img.naturalHeight,
+                  objectFit: cs.objectFit,
+                  rect: rectOf(img),
+                }
+              : null,
+            fallback: fallback
+              ? { hidden: fallback.hidden, visible: fallback.getClientRects().length > 0, text: fallback.textContent.replace(/\s+/g, ' ').trim(), rect: rectOf(fallback) }
+              : null,
+          };
+        });
+        return {
+          present: true,
+          imageCount: Number(gallery.dataset.imageCount),
+          validCount: Number(gallery.dataset.validCount),
+          rowGap: getComputedStyle(gallery).rowGap,
+          display: getComputedStyle(gallery).display,
+          cards,
+          rect: rectOf(gallery),
+        };
+      })(),
       textStyle: profileText
         ? {
             whiteSpace: getComputedStyle(profileText).whiteSpace,
@@ -759,7 +807,7 @@ export async function getAdminState(page) {
       docScrollWidth: document.documentElement.scrollWidth,
       bodyScrollWidth: document.body.scrollWidth,
       poolCount: txt('#pool-count'),
-      rows: [...document.querySelectorAll('.pool-row')].map((row) => {
+          rows: [...document.querySelectorAll('.pool-row')].map((row) => {
         const img = row.querySelector('.row-thumb img');
         const fallback = row.querySelector('.thumb-fallback');
         return {
@@ -770,6 +818,7 @@ export async function getAdminState(page) {
           thumbSrc: img ? img.getAttribute('src') : null,
           thumbLoaded: img ? { hidden: img.hidden, complete: img.complete, naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight } : null,
           fallbackVisible: fallback ? !fallback.hidden : false,
+          imageCountText: row.querySelector('.row-image-count')?.textContent ?? null,
           rowOverflow: row.scrollWidth > row.clientWidth + 1,
           titleOverflow: (() => {
             const title = row.querySelector('.row-title');
@@ -822,31 +871,50 @@ export async function getAdminState(page) {
           side: fieldError('err-side'),
           utility: fieldError('err-utility'),
           throwName: fieldError('err-throwName'),
-          imageDataUrl: fieldError('err-imageDataUrl'),
+          imageDataUrls: fieldError('err-imageDataUrls'),
           text: fieldError('err-text'),
         },
         imageModeNote: txt('#image-mode-note'),
-        preview: {
-          hidden: hidden('#image-preview'),
-          state: txt('#preview-state'),
-          name: txt('#preview-name'),
-          img: (() => {
-            const img = document.querySelector('#preview-img');
-            if (!img) return null;
+        imageManager: {
+          present: Boolean(document.querySelector('#image-manager')),
+          count: txt('#image-count'),
+          countClass: document.querySelector('#image-count')?.className ?? null,
+          addLabel: txt('#add-images-label'),
+          addDisabled: document.querySelector('#add-images-btn')?.disabled ?? null,
+          cardsHidden: hidden('#image-cards'),
+          dropzoneHasImage: document.querySelector('#dropzone')?.classList.contains('has-image') ?? null,
+          hint: txt('#hint-image'),
+          cards: [...document.querySelectorAll('#image-cards > .image-card')].map((card) => {
+            const img = card.querySelector('.image-card-img');
+            const fallback = card.querySelector('.image-card-fallback');
+            const remove = card.querySelector('.image-card-remove');
             return {
-              hidden: img.hidden,
-              src: img.getAttribute('src'),
-              complete: img.complete,
-              naturalWidth: img.naturalWidth,
-              naturalHeight: img.naturalHeight,
-              rect: rectOf(img),
+              kind: card.dataset.kind ?? null,
+              index: Number(card.dataset.index),
+              path: card.dataset.path ?? null,
+              name: card.dataset.name ?? null,
+              stateText: card.querySelector('.image-card-state')?.textContent ?? null,
+              meta: card.querySelector('.image-card-meta')?.textContent ?? null,
+              img: img
+                ? {
+                    hidden: img.hidden,
+                    src: img.getAttribute('src'),
+                    complete: img.complete,
+                    naturalWidth: img.naturalWidth,
+                    naturalHeight: img.naturalHeight,
+                    alt: img.alt,
+                    rect: rectOf(img),
+                  }
+                : null,
+              fallback: fallback
+                ? { hidden: fallback.hidden, visible: fallback.getClientRects().length > 0, title: fallback.querySelector('strong')?.textContent ?? null, text: fallback.querySelector('span')?.textContent ?? null, rect: rectOf(fallback) }
+                : null,
+              remove: remove
+                ? { text: remove.textContent, ariaLabel: remove.getAttribute('aria-label'), index: remove.dataset.index ?? null, kind: remove.dataset.kind ?? null, rect: rectOf(remove) }
+                : null,
+              rect: rectOf(card),
             };
-          })(),
-          fallbackHidden: hidden('#preview-fallback'),
-          fallbackTitle: txt('#preview-fallback-title'),
-          fallbackText: txt('#preview-fallback-text'),
-          removeHidden: hidden('#remove-image-btn'),
-          replaceRect: rectOf(document.querySelector('#replace-image-btn')),
+          }),
         },
       },
       toasts: [...document.querySelectorAll('.toast')].map((toast) => ({
@@ -947,6 +1015,39 @@ export async function chooseFile(page, triggerSelector, filePath) {
     page.click(triggerSelector),
   ]);
   await chooser.setFiles(filePath);
+}
+
+/** Choose one or more files through the real file chooser (input[multiple]). */
+export async function chooseFiles(page, triggerSelector, filePaths) {
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser', { timeout: 15000 }),
+    page.click(triggerSelector),
+  ]);
+  await chooser.setFiles(filePaths);
+}
+
+/**
+ * Simulate a real drag&drop of files onto `selector` (drop handler path).
+ * @param {{ name: string, mime: string, base64: string }[]} files
+ */
+export async function dropFiles(page, selector, files) {
+  await page.evaluate(
+    ({ selector, files }) => {
+      const dt = new DataTransfer();
+      for (const file of files) {
+        const binary = atob(file.base64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+        dt.items.add(new File([bytes], file.name, { type: file.mime }));
+      }
+      const target = document.querySelector(selector);
+      if (!target) throw new Error(`drop target not found: ${selector}`);
+      for (const type of ['dragenter', 'dragover', 'drop']) {
+        target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt }));
+      }
+    },
+    { selector, files }
+  );
 }
 
 /** Admin: open the edit form for an item by its profile id. */

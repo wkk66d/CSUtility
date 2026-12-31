@@ -114,7 +114,7 @@
           <div class="editor-heading">
             <p class="eyebrow" id="editor-eyebrow">新增 Profile</p>
             <h2 id="editor-title">新增道具</h2>
-            <p class="editor-sub" id="editor-sub">填写地图、阵营、道具名与丢法名，上传图片示意并补充文字，保存后自动生成一条道具 Profile。</p>
+            <p class="editor-sub" id="editor-sub">填写地图、阵营、道具名与丢法名，上传 1–12 张图片示意并补充文字，保存后自动生成一条道具 Profile。</p>
           </div>
           <div class="editor-profile" id="editor-profile" hidden>
             <div class="profile-line">
@@ -175,40 +175,32 @@
               <p class="field-error" id="err-throwName" hidden></p>
             </div>
 
-            <div class="field field-full" data-field="imageDataUrl">
+            <div class="field field-full" data-field="imageDataUrls">
               <div class="field-label-row">
                 <label class="field-label" id="image-label" for="image-input">图片示意 <span class="req" id="image-req" aria-hidden="true">*</span></label>
-                <span class="field-note" id="image-mode-note">必填 · 支持 PNG / JPEG / WebP / GIF / AVIF，单张不超过 12 MB</span>
+                <span class="field-note" id="image-mode-note">至少 1 张，最多 12 张 · 单张 ≤ 12 MB · 单次新增合计 ≤ 64 MB</span>
               </div>
-              <input class="sr-only image-input" id="image-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" aria-labelledby="image-label" aria-describedby="hint-image err-imageDataUrl">
-              <label class="dropzone" id="dropzone" for="image-input">
-                <span class="dz-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m21 15.5-4.8-4.8L5.5 21"/></svg>
-                </span>
-                <span class="dz-copy">
-                  <strong>拖拽图片到这里，或点击选择文件</strong>
-                  <span id="hint-image">支持任意尺寸与比例，最大 12 MB；可直接拖入图片。</span>
-                </span>
-              </label>
-              <div class="image-preview" id="image-preview" hidden>
-                <div class="preview-media" id="preview-media">
-                  <img id="preview-img" alt="图片示意预览" decoding="async">
-                  <div class="preview-fallback" id="preview-fallback" hidden>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m3 16 5-5 4 4 3-3 6 6"/><path d="M8 9.5h.01"/></svg>
-                    <strong id="preview-fallback-title">图片无法显示</strong>
-                    <span id="preview-fallback-text"></span>
-                  </div>
+              <p class="field-error" id="err-imageDataUrls" hidden></p>
+              <input class="sr-only image-input" id="image-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" multiple aria-labelledby="image-label" aria-describedby="hint-image err-imageDataUrls">
+              <div class="image-manager" id="image-manager">
+                <div class="image-toolbar">
+                  <span class="image-count is-zero" id="image-count" aria-live="polite">0 / 12 张</span>
+                  <button class="btn btn-small btn-outline btn-add-images" id="add-images-btn" type="button" aria-label="添加图片">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    <span id="add-images-label">添加图片</span>
+                  </button>
                 </div>
-                <div class="preview-info">
-                  <span class="preview-state" id="preview-state"></span>
-                  <span class="preview-name" id="preview-name"></span>
-                  <div class="preview-actions">
-                    <button class="btn btn-small btn-outline" id="replace-image-btn" type="button">更换图片</button>
-                    <button class="btn btn-small btn-ghost-ink" id="remove-image-btn" type="button" hidden>移除新图片</button>
-                  </div>
-                </div>
+                <label class="dropzone" id="dropzone" for="image-input">
+                  <span class="dz-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m21 15.5-4.8-4.8L5.5 21"/></svg>
+                  </span>
+                  <span class="dz-copy">
+                    <strong>拖拽图片到这里，或点击选择文件（可多选）</strong>
+                    <span id="hint-image">支持 PNG / JPEG / WebP / GIF / AVIF，任意尺寸与比例；单张不超过 12 MB，单次新增合计不超过 64 MB。</span>
+                  </span>
+                </label>
+                <ul class="image-cards" id="image-cards" aria-label="图片列表（按显示顺序排列）" hidden></ul>
               </div>
-              <p class="field-error" id="err-imageDataUrl" hidden></p>
             </div>
 
             <div class="field field-full" data-field="text">
@@ -243,7 +235,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="m6.5 7 .9 13h9.2l.9-13"/><path d="M10 11v6M14 11v6"/></svg>
       </span>
       <h2 class="modal-title" id="delete-dialog-title">删除这个道具 Profile？</h2>
-      <p class="modal-text">删除后无法恢复。如果示意图是上传的图片文件，且不再被其他 Profile 引用，也会一并清理；线上站点需要再次 Push 才会更新。</p>
+      <p class="modal-text">删除后无法恢复。如果示意图中的上传图片不再被其他 Profile 引用，也会一并清理；线上站点需要再次 Push 才会更新。</p>
       <div class="delete-target">
         <span class="delete-target-title" id="delete-target-title"></span>
         <span class="delete-target-meta" id="delete-target-meta"></span>

@@ -56,6 +56,15 @@
     <figure class="lightbox-figure" id="lightbox-figure">
       <img class="lightbox-image" id="lightbox-image" alt="">
     </figure>
+    <div class="lightbox-controls" id="lightbox-controls" hidden>
+      <button class="lightbox-nav lightbox-prev" id="lightbox-prev" type="button" aria-label="上一张">
+        <svg class="icon lightbox-arrow lightbox-arrow--prev" aria-hidden="true" focusable="false"><use href="#icon-chevron"></use></svg>
+      </button>
+      <p class="lightbox-counter" id="lightbox-counter" aria-live="polite" aria-atomic="true">1 / 1</p>
+      <button class="lightbox-nav lightbox-next" id="lightbox-next" type="button" aria-label="下一张">
+        <svg class="icon lightbox-arrow" aria-hidden="true" focusable="false"><use href="#icon-chevron"></use></svg>
+      </button>
+    </div>
   </dialog>
 
   <template id="detail-template">
@@ -87,13 +96,7 @@
             <span class="section-name">图片示意</span>
             <span class="section-rule" aria-hidden="true"></span>
           </h2>
-          <figure class="image-card">
-            <button class="image-button" type="button"></button>
-            <div class="image-fallback" hidden>
-              <span class="image-fallback-mark" aria-hidden="true"></span>
-              <span>图片暂缺</span>
-            </div>
-          </figure>
+          <div class="image-gallery" id="image-gallery" data-image-count="0" data-valid-count="0"></div>
         </section>
       </div>
     </article>

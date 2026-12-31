@@ -9,6 +9,13 @@
  *   /admin, /admin/*      local admin UI (server/public)
  *   /api/*                JSON API (health, utilities CRUD, git status, publish)
  *
+ * Multi-image utilities (iteration 4): each item has `images: string[]`
+ * (1..12 ordered paths; legacy `image` is normalized on read). POST accepts
+ * `imageDataUrls` (legacy `imageDataUrl` fallback); PUT accepts `keepImages`
+ * plus `imageDataUrls` (legacy `imageDataUrl` fallback). Limits: 12 images per
+ * item, 12 MiB decoded per image, 64 MiB decoded for NEW images per request,
+ * 96 MiB request body. See server/lib/config.mjs + images.mjs + store.mjs.
+ *
  * Defaults bind 127.0.0.1:4173. Environment overrides:
  *   PORT                 listen port (default 4173; 0 = ephemeral)
  *   HOST                 bind address (default 127.0.0.1)
@@ -280,6 +287,7 @@ function formatStartupMessage(config, actualPort) {
     `  站点预览   ${base}/`,
     `  数据文件   ${config.dataFile}`,
     `  图片上传   ${config.uploadsDir}`,
+    `  上传限制   每道具 1–${config.maxImages} 张 · 单张 ≤ ${Math.round(config.maxImageBytes / 1024 / 1024)} MB · 单次新增合计 ≤ ${Math.round(config.maxNewImagesTotalBytes / 1024 / 1024)} MB`,
     `  Git 仓库   ${config.repoDir}`,
     `  发布目标   GitHub Pages（${config.pagesUrl}）`,
     '',

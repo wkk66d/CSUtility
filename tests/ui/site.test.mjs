@@ -1652,6 +1652,28 @@ async function getLightboxState(page) {
       open: dialog.open,
       innerWidth: window.innerWidth,
       innerHeight: window.innerHeight,
+      dataset: { index: dialog.dataset.index ?? null, total: dialog.dataset.total ?? null },
+      controls: (() => {
+        const controls = document.querySelector('#lightbox-controls');
+        const prev = document.querySelector('#lightbox-prev');
+        const next = document.querySelector('#lightbox-next');
+        const counter = document.querySelector('#lightbox-counter');
+        const rectOf = (el) => {
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+        };
+        return {
+          hidden: controls ? controls.hidden : null,
+          visible: Boolean(controls && controls.getClientRects().length > 0),
+          prev: prev ? { ariaLabel: prev.getAttribute('aria-label'), visible: prev.getClientRects().length > 0, rect: rectOf(prev) } : null,
+          next: next ? { ariaLabel: next.getAttribute('aria-label'), visible: next.getClientRects().length > 0, rect: rectOf(next) } : null,
+          counter: counter
+            ? { text: counter.textContent, visible: counter.getClientRects().length > 0, fontSize: getComputedStyle(counter).fontSize, background: getComputedStyle(counter).backgroundColor, rect: rectOf(counter) }
+            : null,
+        };
+      })(),
+      ariaLabel: dialog.getAttribute('aria-label'),
       img: {
         src: img.getAttribute('src'),
         naturalWidth: img.naturalWidth,
@@ -1684,9 +1706,12 @@ async function assertLightboxFits(state, naturalWidth, naturalHeight, label) {
   assert.ok(img.rect.bottom <= state.innerHeight + 1, `${label}: lightbox image must fit vertically (${img.rect.bottom} <= ${state.innerHeight})`);
   assert.ok(state.figure.left >= -1 && state.figure.top >= -1 && state.figure.right <= state.innerWidth + 1 && state.figure.bottom <= state.innerHeight + 1, `${label}: lightbox figure must fit the viewport`);
   assert.ok(state.close.left >= 0 && state.close.right <= state.innerWidth + 1 && state.close.top >= 0 && state.close.bottom <= state.innerHeight + 1, `${label}: close button must be reachable`);
-  assert.equal(state.activeId, 'lightbox-close', `${label}: close button should receive focus on open`);
+  assert.ok(
+    ['lightbox-close', 'lightbox-prev', 'lightbox-next'].includes(state.activeId),
+    `${label}: focus should stay on a lightbox control (got ${state.activeId})`
+  );
   assert.ok(state.bodyClass.includes('is-locked'), `${label}: body should be scroll-locked while the lightbox is open`);
-  assert.match(img.alt, /示意图$/);
+  assert.match(img.alt, /示意图/, 'lightbox alt describes the image');
 }
 
 async function assertLightboxClosedAndFocusReturned(page, label) {
@@ -1733,6 +1758,13 @@ test('site: lightbox open/close via Escape, close button and backdrop; focus ret
       assert.equal(lb.img.naturalHeight, 500);
       await assertLightboxFits(lb, 1600, 500, 'wide lightbox 1440');
       assert.ok(lb.img.rect.width > lb.img.rect.height * 2, 'wide image should render wide inside the lightbox');
+      // single-image lightbox: no gallery controls, dataset 1/1
+      assert.equal(lb.controls.hidden, true, 'single-image lightbox hides the gallery controls');
+      assert.equal(lb.controls.visible, false);
+      assert.equal(lb.controls.prev?.visible, false, 'prev button hidden for a single image');
+      assert.equal(lb.controls.next?.visible, false, 'next button hidden for a single image');
+      assert.deepEqual(lb.dataset, { index: '1', total: '1' }, 'single-image lightbox data-index/total = 1/1');
+      assert.equal(lb.ariaLabel.startsWith('图片预览：'), true, 'single-image aria-label has no counter');
       assert.equal(await page.evaluate(() => document.activeElement.id), 'lightbox-close');
       await shot(page, 'site-lightbox-wide-1440.png');
       await page.keyboard.press('Escape');
@@ -2278,6 +2310,353 @@ test('site: mobile 390px — tree drill-down, capped internal nav scroll + auto-
     await shot(page, 'site-mobile-missing-390.png');
 
     assertCleanBrowserErrors(errors, { label: 'site mobile 390', allowMissingImage: true });
+  } catch (err) {
+    console.error('Browser errors at failure:\n', formatErrors(errors));
+    throw err;
+  } finally {
+    await context.close();
+  }
+});
+
+/* ========================================================================== */
+/* 7b. Multi-image gallery + lightbox gallery (valid/failed/empty/legacy)       */
+/* ========================================================================== */
+
+test('site: multi-image gallery — stacked 16:9 cards, valid/failed/empty cards, 2 valid + 1 missing, all-missing/zero fallback, lightbox gallery prev/next wrap + arrows + counter + focus, legacy single', async (t) => {
+  const galleryWs = await createTempWorkspace({ fixtures: true, name: 'ui-site-gallery' });
+  const dataPath = path.join(galleryWs.docsDir, 'data', 'utilities.json');
+  const now = '2026-12-15T10:30:00.000Z';
+  const F = 'assets/images/fixtures/';
+  const baseItem = { side: 'CT', utility: '', throwName: '', text: '', createdAt: now, updatedAt: now };
+  const extras = [
+    { id: 'gallery-three', map: 'Gallery QA', ...baseItem, utility: '三图展示', throwName: '三图丢法', text: '三张有效图片：方图、方图、竖图。', images: [F + 'card-a-orange-1200x800.png', F + 'square-900x900.jpg', F + 'tall-500x1200.png'] },
+    { id: 'gallery-mixed', map: 'Gallery QA', ...baseItem, utility: '两有效一缺图', throwName: '混合丢法', text: '两张有效 + 一张缺失。', images: [F + 'wide-1600x500.png', F + 'missing.png', F + 'gif-900x600.gif'] },
+    { id: 'gallery-all-missing', map: 'Gallery QA', ...baseItem, utility: '全部缺图', throwName: '全缺丢法', text: '全部缺图。', images: [F + 'missing.png', F + 'missing.png'] },
+    { id: 'gallery-empty-images', map: 'Gallery QA', ...baseItem, utility: '零图片', throwName: '零图丢法', text: 'images 为空。', images: [] },
+    { id: 'gallery-single', map: 'Gallery QA', ...baseItem, utility: '单图对照', throwName: '单图丢法', text: '单图。', images: [F + 'webp-900x600.webp'] },
+  ];
+  const data = JSON.parse(await fsp.readFile(dataPath, 'utf8'));
+  data.items.push(...extras);
+  await fsp.writeFile(dataPath, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+  const srv = await startServer({ docsDir: galleryWs.docsDir, repoDir: galleryWs.repoDir });
+  t.after(async () => {
+    await srv.stop();
+    await galleryWs.cleanup();
+  });
+  const gbase = srv.baseUrl;
+  const extra = Object.fromEntries(extras.map((item) => [item.id, item]));
+  const fixtureWide = itemById.get('mirage-ct-a-retake-ct');
+  const fixtureMissing = itemById.get('nuke-ct-a-retake-missing-image');
+  const { context, page, errors } = await openPage(browser, { viewport: { width: 1440, height: 900 } });
+
+  async function waitGallery({ imageCount, validCount, states }) {
+    await page.waitForFunction(
+      ({ imageCount, validCount, states }) => {
+        const gallery = document.querySelector('.image-gallery');
+        if (!gallery) return false;
+        if (Number(gallery.dataset.imageCount) !== imageCount || Number(gallery.dataset.validCount) !== validCount) return false;
+        const cards = [...gallery.querySelectorAll(':scope > .image-card')];
+        if (cards.length !== imageCount) return false;
+        if (states && JSON.stringify(cards.map((card) => card.dataset.imageState)) !== JSON.stringify(states)) return false;
+        return cards.every((card) => {
+          const img = card.querySelector('.profile-image');
+          return !img || img.complete;
+        });
+      },
+      { imageCount, validCount, states },
+      { timeout: 20000 }
+    );
+  }
+
+  async function selectGalleryItem(item) {
+    await page.goto(`${gbase}/${siteHash(item)}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await waitForSelection(page, item);
+  }
+
+  async function openGalleryAt(index) {
+    await page.locator(`.detail .image-button[data-image-index="${index}"]`).click();
+    await page.waitForFunction(() => document.querySelector('#lightbox')?.open === true, null, { timeout: 10000 });
+    await page.waitForFunction(
+      () => {
+        const img = document.querySelector('#lightbox-image');
+        return Boolean(img && img.complete && img.naturalWidth > 0);
+      },
+      null,
+      { timeout: 20000 }
+    );
+  }
+
+  async function waitLightbox(index, total, naturalWidth, naturalHeight) {
+    await page.waitForFunction(
+      ({ index, total, naturalWidth, naturalHeight }) => {
+        const dialog = document.querySelector('#lightbox');
+        const img = document.querySelector('#lightbox-image');
+        return (
+          dialog?.open === true &&
+          dialog.dataset.index === String(index) &&
+          dialog.dataset.total === String(total) &&
+          img?.complete === true &&
+          img.naturalWidth === naturalWidth &&
+          img.naturalHeight === naturalHeight
+        );
+      },
+      { index, total, naturalWidth, naturalHeight },
+      { timeout: 15000 }
+    );
+  }
+
+  try {
+    await gotoSite(page, gbase);
+
+    /* ---------------- 3 valid images: stacked 16:9 cards ---------------- */
+    const g3 = extra['gallery-three'];
+    await selectGalleryItem(g3);
+    await waitGallery({ imageCount: 3, validCount: 3, states: ['loaded', 'loaded', 'loaded'] });
+    let state = await getSiteState(page);
+    expectItem(state, g3, 'gallery three');
+    assert.equal(state.gallery.display, 'flex');
+    assert.equal(state.gallery.rowGap, '22px', 'gallery cards use a 22px vertical gap');
+    assert.equal(state.gallery.imageCount, 3);
+    assert.equal(state.gallery.validCount, 3);
+    assert.equal(state.gallery.cards.length, 3);
+    const expectedNatural = [[1200, 800], [900, 900], [500, 1200]];
+    for (const [index, card] of state.gallery.cards.entries()) {
+      assert.equal(card.index, index, `card ${index} data-image-index`);
+      assert.equal(card.state, 'loaded');
+      assert.equal(card.button.imageIndex, String(index), `button ${index} data-image-index`);
+      assert.equal(card.button.hidden, false);
+      assert.equal(card.button.visible, true);
+      assert.equal(card.fallback.hidden, true, `card ${index}: no fallback when loaded`);
+      assert.equal(card.image.naturalWidth, expectedNatural[index][0], `card ${index} naturalWidth`);
+      assert.equal(card.image.naturalHeight, expectedNatural[index][1], `card ${index} naturalHeight`);
+      assert.equal(card.image.objectFit, 'contain');
+      assert.ok(Math.abs(card.button.rect.width / card.button.rect.height - 16 / 9) <= 0.02, `card ${index}: 16:9 frame`);
+      assert.equal(card.button.ariaLabel, `查看大图（第 ${index + 1} 张，共 3 张）：三图展示 · 三图丢法`);
+      assert.match(card.image.alt, new RegExp(`第 ${index + 1} 张，共 3 张`));
+      assert.ok(Math.abs(card.cardRect.width - state.detailLayout.imagePanel.width) <= 2, `card ${index} spans the full image column`);
+      if (index > 0) {
+        assert.ok(card.cardRect.top >= state.gallery.cards[index - 1].cardRect.bottom + 21, `card ${index} is stacked below card ${index - 1} with the 22px gap`);
+      }
+    }
+    await page.evaluate(() => document.querySelector('.image-gallery')?.scrollIntoView({ block: 'start' }));
+    await page.waitForTimeout(180);
+    await shot(page, 'site-gallery-three-1440.png');
+    await resetScroll(page);
+    await assertNoHorizontalOverflow(page, 'gallery three');
+    await assertNoSmallText(page, 'gallery three');
+
+    /* -------- 2 valid + 1 missing: per-card fallback, 2 gallery entries -------- */
+    const gMixed = extra['gallery-mixed'];
+    await selectGalleryItem(gMixed);
+    await waitGallery({ imageCount: 3, validCount: 2, states: ['loaded', 'failed', 'loaded'] });
+    state = await getSiteState(page);
+    expectItem(state, gMixed, 'gallery mixed');
+    assert.equal(state.gallery.imageCount, 3, 'mixed: card count stays 3 (one failed card kept as fallback)');
+    assert.equal(state.gallery.validCount, 2, 'mixed: only 2 valid images');
+    const [m0, m1, m2] = state.gallery.cards;
+    assert.equal(m0.image.naturalWidth, 1600);
+    assert.equal(m0.button.visible, true);
+    assert.equal(m1.state, 'failed');
+    assert.equal(m1.image.naturalWidth, 0);
+    assert.equal(m1.button.hidden, true, 'failed card hides its lightbox button');
+    assert.equal(m1.button.visible, false);
+    assert.equal(m1.fallback.hidden, false);
+    assert.equal(m1.fallback.visible, true);
+    assert.match(m1.fallback.text, /图片暂缺/);
+    assert.ok(Math.abs(m1.fallback.rect.width / m1.fallback.rect.height - 16 / 9) <= 0.03, 'failed card fallback keeps a 16:9 frame');
+    assert.ok(Math.abs(m1.fallback.rect.width - state.detailLayout.imagePanel.width) <= 2, 'failed card fallback spans the full column');
+    assert.equal(m2.state, 'loaded');
+    assert.equal(m2.image.naturalWidth, 900);
+    assert.equal(m2.image.naturalHeight, 600);
+    assert.equal(m2.button.visible, true);
+    assert.equal(m2.button.imageIndex, '2', 'third card button keeps its ORIGINAL index');
+    assert.equal(m2.button.ariaLabel, '查看大图（第 3 张，共 3 张）：两有效一缺图 · 混合丢法', 'card aria uses original index/total (3 cards)');
+    assert.equal(m1.button.ariaLabel, '查看大图（第 2 张，共 3 张）：两有效一缺图 · 混合丢法');
+    await page.evaluate(() => document.querySelector('.image-gallery')?.scrollIntoView({ block: 'start' }));
+    await page.waitForTimeout(180);
+    await shot(page, 'site-gallery-mixed-1440.png');
+    await resetScroll(page);
+
+    /* ---------------- lightbox gallery: opens at valid index ---------------- */
+    await openGalleryAt(2);
+    let lb = await getLightboxState(page);
+    assert.equal(lb.open, true);
+    assert.deepEqual(lb.dataset, { index: '2', total: '2' }, 'lightbox data-index/total use the VALID gallery (2 entries; clicked card is 2nd valid)');
+    assert.equal(lb.controls.hidden, false, 'gallery controls visible for multi-image');
+    assert.equal(lb.controls.visible, true);
+    assert.equal(lb.controls.counter.text, '2 / 2', 'counter uses valid index/total');
+    assert.equal(lb.controls.counter.visible, true);
+    assert.equal(lb.controls.counter.fontSize, '18px', 'counter font-size is 18px');
+    assert.equal(lb.controls.prev.visible, true);
+    assert.equal(lb.controls.next.visible, true);
+    assert.equal(lb.controls.prev.ariaLabel, '上一张');
+    assert.equal(lb.controls.next.ariaLabel, '下一张');
+    assert.equal(lb.ariaLabel, '图片预览（2 / 2）：两有效一缺图 · 混合丢法');
+    assert.equal(lb.img.alt, '两有效一缺图 · 混合丢法 示意图（第 2 张，共 2 张）', 'lightbox alt uses valid index/total');
+    assert.equal(lb.img.naturalWidth, 900);
+    assert.equal(lb.img.naturalHeight, 600);
+    await assertLightboxFits(lb, 900, 600, 'gallery lightbox 2/2');
+    await shot(page, 'site-lightbox-gallery-2-1440.png');
+
+    // prev -> valid entry 1 (wide 1600x500), counter 1/2
+    await page.locator('#lightbox-prev').click();
+    await waitLightbox(1, 2, 1600, 500);
+    lb = await getLightboxState(page);
+    assert.equal(lb.controls.counter.text, '1 / 2');
+    assert.equal(lb.img.alt, '两有效一缺图 · 混合丢法 示意图（第 1 张，共 2 张）');
+    assert.equal(lb.ariaLabel, '图片预览（1 / 2）：两有效一缺图 · 混合丢法');
+    await assertLightboxFits(lb, 1600, 500, 'gallery lightbox 1/2');
+    await shot(page, 'site-lightbox-gallery-1-1440.png');
+    // prev wraps 1 -> 2; next wraps 2 -> 1; ArrowLeft/ArrowRight navigate + wrap
+    await page.locator('#lightbox-next').click();
+    await waitLightbox(2, 2, 900, 600);
+    await page.locator('#lightbox-prev').click();
+    await waitLightbox(1, 2, 1600, 500);
+    await page.locator('#lightbox-prev').click();
+    await waitLightbox(2, 2, 900, 600);
+    assert.equal((await getLightboxState(page)).controls.counter.text, '2 / 2', 'prev wraps from 1 to 2');
+    await page.keyboard.press('ArrowRight');
+    await waitLightbox(1, 2, 1600, 500);
+    await page.keyboard.press('ArrowLeft');
+    await waitLightbox(2, 2, 900, 600);
+    await page.keyboard.press('ArrowRight');
+    await waitLightbox(1, 2, 1600, 500);
+    await page.keyboard.press('ArrowRight');
+    await waitLightbox(2, 2, 900, 600);
+    assert.equal((await getLightboxState(page)).controls.counter.text, '2 / 2', 'ArrowRight wraps from 2 to 1 then back');
+
+    // Escape closes; focus returns to the ORIGINAL card button (card 2, original index 2)
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.querySelector('#lightbox')?.open === false, null, { timeout: 10000 });
+    await page.waitForFunction(
+      () => {
+        const active = document.activeElement;
+        return (
+          Boolean(active && active.classList?.contains('image-button') && active.dataset.imageIndex === '2') &&
+          !document.body.classList.contains('is-locked')
+        );
+      },
+      null,
+      { timeout: 10000 }
+    );
+    const focusAfterEsc = await page.evaluate(() => ({ index: document.activeElement?.dataset.imageIndex, cls: document.activeElement?.className, open: document.querySelector('#lightbox').open, body: document.body.className }));
+    assert.equal(focusAfterEsc.index, '2', 'focus returns to the original third card button');
+    assert.equal(focusAfterEsc.open, false);
+    assert.ok(!focusAfterEsc.body.includes('is-locked'));
+
+    // reopen from card 0 (valid index 1/2); close via backdrop -> focus returns to card 0
+    await openGalleryAt(0);
+    lb = await getLightboxState(page);
+    assert.deepEqual(lb.dataset, { index: '1', total: '2' });
+    assert.equal(lb.controls.counter.text, '1 / 2');
+    await page.mouse.click(4, 4);
+    await page.waitForFunction(() => document.querySelector('#lightbox')?.open === false, null, { timeout: 10000 });
+    await page.waitForFunction(
+      () => Boolean(document.activeElement?.classList?.contains('image-button') && document.activeElement?.dataset.imageIndex === '0'),
+      null,
+      { timeout: 10000 }
+    );
+
+    // reopen from card 2; close via × -> focus returns to card 2 button
+    await openGalleryAt(2);
+    await page.locator('#lightbox-close').click();
+    await page.waitForFunction(() => document.querySelector('#lightbox')?.open === false, null, { timeout: 10000 });
+    await page.waitForFunction(
+      () => Boolean(document.activeElement?.classList?.contains('image-button') && document.activeElement?.dataset.imageIndex === '2'),
+      null,
+      { timeout: 10000 }
+    );
+
+    /* ---------------- all missing: exactly one fallback card, no lightbox ---------------- */
+    const gAllMissing = extra['gallery-all-missing'];
+    await selectGalleryItem(gAllMissing);
+    await waitGallery({ imageCount: 1, validCount: 0, states: ['failed'] });
+    state = await getSiteState(page);
+    expectItem(state, gAllMissing, 'gallery all missing');
+    assert.equal(state.gallery.cards.length, 1, 'all failed images collapse to exactly ONE fallback card');
+    assert.equal(state.gallery.cards[0].state, 'failed');
+    assert.equal(state.gallery.cards[0].fallback.visible, true);
+    assert.match(state.gallery.cards[0].fallback.text, /图片暂缺/);
+    assert.equal(state.gallery.cards[0].button.hidden, true);
+    assert.ok(Math.abs(state.gallery.cards[0].fallback.rect.width / state.gallery.cards[0].fallback.rect.height - 16 / 9) <= 0.03, 'all-missing fallback card is 16:9');
+    assert.equal(await page.locator('.detail .image-button:visible').count(), 0, 'no clickable image button remains');
+    await page.locator('.detail .image-fallback').click();
+    await page.waitForTimeout(150);
+    assert.equal(await page.evaluate(() => document.querySelector('#lightbox').open), false, 'all-missing fallback does not open the lightbox');
+    await page.evaluate(() => document.querySelector('.image-gallery')?.scrollIntoView({ block: 'start' }));
+    await page.waitForTimeout(160);
+    await shot(page, 'site-gallery-all-missing-1440.png');
+    await resetScroll(page);
+
+    /* ---------------- zero images: one 'empty' fallback card ---------------- */
+    const gEmpty = extra['gallery-empty-images'];
+    await selectGalleryItem(gEmpty);
+    await waitGallery({ imageCount: 1, validCount: 0, states: ['empty'] });
+    state = await getSiteState(page);
+    expectItem(state, gEmpty, 'gallery zero images');
+    assert.equal(state.gallery.cards.length, 1);
+    assert.equal(state.gallery.cards[0].state, 'empty', 'zero-image profile renders one empty fallback card');
+    assert.equal(state.gallery.cards[0].button, null, 'empty fallback card has no button');
+    assert.equal(state.gallery.cards[0].fallback.visible, true);
+    assert.match(state.gallery.cards[0].fallback.text, /图片暂缺/);
+    await page.locator('.detail .image-fallback').click();
+    await page.waitForTimeout(150);
+    assert.equal(await page.evaluate(() => document.querySelector('#lightbox').open), false, 'empty fallback does not open the lightbox');
+    await page.evaluate(() => document.querySelector('.image-gallery')?.scrollIntoView({ block: 'start' }));
+    await page.waitForTimeout(160);
+    await shot(page, 'site-gallery-empty-1440.png');
+    await resetScroll(page);
+
+    /* ---------------- single image: controls hidden, 1/1, no navigation ---------------- */
+    const gSingle = extra['gallery-single'];
+    await selectGalleryItem(gSingle);
+    await waitGallery({ imageCount: 1, validCount: 1, states: ['loaded'] });
+    state = await getSiteState(page);
+    expectItem(state, gSingle, 'gallery single');
+    assert.equal(state.gallery.cards[0].button.ariaLabel, '查看大图：单图对照 · 单图丢法', 'single card aria has no counter');
+    assert.equal(state.gallery.cards[0].image.alt, '单图对照 · 单图丢法 示意图');
+    await openGalleryAt(0);
+    lb = await getLightboxState(page);
+    assert.deepEqual(lb.dataset, { index: '1', total: '1' });
+    assert.equal(lb.controls.hidden, true, 'single-image lightbox hides controls');
+    assert.equal(lb.controls.prev?.visible, false);
+    assert.equal(lb.controls.next?.visible, false);
+    assert.equal(lb.controls.counter?.visible, false);
+    assert.equal(lb.ariaLabel, '图片预览：单图对照 · 单图丢法');
+    assert.equal(lb.img.alt, '单图对照 · 单图丢法 示意图');
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(120);
+    assert.deepEqual((await getLightboxState(page)).dataset, { index: '1', total: '1' }, 'ArrowRight is a no-op for a single image');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.querySelector('#lightbox')?.open === false, null, { timeout: 10000 });
+
+    /* ---------------- legacy fixture rows (static legacy `image`) still work ---------------- */
+    await page.goto(`${gbase}/${siteHash(fixtureWide)}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await waitForSelection(page, fixtureWide);
+    await waitGallery({ imageCount: 1, validCount: 1, states: ['loaded'] });
+    state = await getSiteState(page);
+    expectItem(state, fixtureWide, 'legacy single fixture');
+    assert.equal(state.gallery.cards[0].image.naturalWidth, 1600);
+    await openGalleryAt(0);
+    lb = await getLightboxState(page);
+    assert.equal(lb.controls.hidden, true, 'legacy single image: lightbox controls hidden');
+    assert.deepEqual(lb.dataset, { index: '1', total: '1' });
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.querySelector('#lightbox')?.open === false, null, { timeout: 10000 });
+
+    await page.goto(`${gbase}/${siteHash(fixtureMissing)}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await waitForSelection(page, fixtureMissing);
+    await waitGallery({ imageCount: 1, validCount: 0, states: ['failed'] });
+    state = await getSiteState(page);
+    expectItem(state, fixtureMissing, 'legacy missing fixture');
+    assert.equal(state.gallery.cards[0].fallback.visible, true);
+    assert.equal(state.gallery.cards[0].button.hidden, true);
+
+    await assertNoHorizontalOverflow(page, 'gallery end');
+    await assertNoSmallText(page, 'gallery end');
+    assertCleanBrowserErrors(errors, { label: 'site multi-image gallery', allowMissingImage: true });
+    const unexpectedBad = errors.bad.filter((entry) => !entry.url.includes('missing.png'));
+    assert.deepEqual(unexpectedBad, [], `only missing.png may 404: ${JSON.stringify(unexpectedBad)}`);
   } catch (err) {
     console.error('Browser errors at failure:\n', formatErrors(errors));
     throw err;

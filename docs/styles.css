@@ -645,6 +645,15 @@ button {
   background: var(--rule-light);
 }
 
+/* Image gallery: every image is its own stacked 16:9 card. */
+
+.image-gallery {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+}
+
 /* Image frame — 16:9, contain, never cropped */
 
 .image-card {
@@ -941,6 +950,69 @@ button {
   color: var(--ink);
 }
 
+/* Multi-image gallery controls: prev / counter / next */
+
+.lightbox-controls {
+  position: absolute;
+  bottom: clamp(12px, 2.4vw, 28px);
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  max-width: calc(100vw - 24px);
+  transform: translateX(-50%);
+}
+
+.lightbox-nav {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--cream);
+  border-radius: 2px;
+  background: var(--cream);
+  color: var(--ink);
+  cursor: pointer;
+  appearance: none;
+  transition: background-color 0.16s var(--ease), border-color 0.16s var(--ease),
+    color 0.16s var(--ease);
+}
+
+.lightbox-nav:hover {
+  border-color: var(--orange);
+  background: var(--orange);
+  color: var(--ink);
+}
+
+.lightbox-arrow {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.2;
+}
+
+.lightbox-arrow--prev {
+  transform: rotate(180deg);
+}
+
+.lightbox-counter {
+  min-width: 58px;
+  margin: 0;
+  color: var(--cream);
+  font-family: var(--font-sans);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
 .lightbox :focus-visible {
   outline: 3px solid var(--orange);
   outline-offset: 4px;
@@ -1078,6 +1150,10 @@ body.is-locked {
     gap: 34px;
   }
 
+  .image-gallery {
+    gap: 20px;
+  }
+
   .section-label {
     margin-bottom: 16px;
   }
@@ -1103,6 +1179,21 @@ body.is-locked {
     width: 48px;
     height: 48px;
     font-size: 34px;
+  }
+
+  .lightbox-controls {
+    bottom: 12px;
+    gap: 10px;
+  }
+
+  .lightbox-nav {
+    width: 48px;
+    height: 48px;
+  }
+
+  .lightbox-arrow {
+    width: 18px;
+    height: 18px;
   }
 }
 

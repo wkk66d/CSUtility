@@ -1033,6 +1033,12 @@ svg {
   overflow-wrap: anywhere;
 }
 
+.row-image-count {
+  color: var(--ink-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .row-actions {
   flex: none;
   display: flex;
@@ -1498,25 +1504,90 @@ svg {
   overflow-wrap: anywhere;
 }
 
-.image-preview {
-  display: flex;
-  align-items: stretch;
-  gap: 16px;
-  flex-wrap: wrap;
-  padding: 12px;
-  border-radius: 14px;
-  background: var(--paper-card);
-  border: 1px solid var(--line);
+/* Multi-image manager */
+
+.field.has-error .dropzone {
+  border-color: var(--danger);
+  background: #fffaf8;
 }
 
-.preview-media {
-  position: relative;
-  flex: 1 1 280px;
+.image-manager {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   min-width: 0;
-  height: 220px;
+}
+
+.image-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+
+.image-count {
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.image-count.is-zero {
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.image-count.is-full {
+  color: var(--orange-ink);
+}
+
+.btn-add-images {
+  flex: none;
+  min-height: 40px;
+  padding: 0 13px;
+  font-size: 16px;
+  border-radius: 10px;
+}
+
+.btn-add-images .btn-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.btn-add-images:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.image-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+
+.image-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper-card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(23, 26, 22, 0.04);
+}
+
+.image-card-media {
+  position: relative;
+  height: 150px;
   display: grid;
   place-items: center;
-  border-radius: 10px;
+  padding: 6px;
   overflow: hidden;
   background-color: #f3efe7;
   background-image:
@@ -1524,10 +1595,10 @@ svg {
     linear-gradient(45deg, rgba(23, 26, 22, 0.045) 25%, transparent 25%, transparent 75%, rgba(23, 26, 22, 0.045) 75%);
   background-size: 16px 16px;
   background-position: 0 0, 8px 8px;
-  padding: 6px;
+  border-bottom: 1px solid var(--line);
 }
 
-#preview-img {
+.image-card-img {
   display: block;
   width: 100%;
   height: 100%;
@@ -1535,7 +1606,7 @@ svg {
   border-radius: 7px;
 }
 
-.preview-fallback {
+.image-card-fallback {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1543,48 +1614,49 @@ svg {
   gap: 4px;
   width: 100%;
   height: 100%;
-  padding: 14px;
+  padding: 10px;
   text-align: center;
   color: var(--ink-muted);
   font-size: 16px;
-  line-height: 1.5;
+  line-height: 1.45;
   overflow-wrap: anywhere;
 }
 
-.preview-fallback svg {
-  width: 32px;
-  height: 32px;
+.image-card-fallback svg {
+  width: 30px;
+  height: 30px;
   color: var(--ink-faint);
   margin-bottom: 2px;
 }
 
-.preview-fallback strong {
-  font-size: 16.5px;
+.image-card-fallback strong {
+  font-size: 16px;
   font-weight: 700;
   color: var(--ink-soft);
 }
 
-.preview-info {
-  flex: 1 1 210px;
-  min-width: 0;
+.image-card-body {
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  justify-content: center;
   gap: 4px;
+  min-width: 0;
+  padding: 10px 12px 12px;
 }
 
-.preview-state {
+.image-card-state {
   font-size: 16px;
   font-weight: 750;
   letter-spacing: 0.02em;
+  line-height: 1.4;
   color: var(--ink-soft);
 }
 
-.preview-state.is-pending {
+.image-card-state.is-pending {
   color: var(--orange-ink);
 }
 
-.preview-name {
+.image-card-meta {
   font-size: 16px;
   line-height: 1.5;
   color: var(--ink-muted);
@@ -1592,12 +1664,35 @@ svg {
   word-break: break-word;
 }
 
-.preview-actions {
+.image-card-actions {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-top: 8px;
+  justify-content: flex-end;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.image-card-remove {
+  min-height: 38px;
+  padding: 0 13px;
+  font-size: 16px;
+  font-weight: 660;
+  line-height: 1;
+  border-radius: 10px;
+  border: 1px solid rgba(179, 52, 31, 0.28);
+  background: transparent;
+  color: var(--danger);
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.image-card-remove:hover:not(:disabled) {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger-strong);
+}
+
+.image-card-remove:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 /* Form actions */
@@ -2117,13 +2212,16 @@ dialog.modal::backdrop {
     height: 21px;
   }
 
-  .preview-media {
-    flex-basis: 100%;
-    height: 190px;
+  .image-cards {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .preview-info {
-    flex-basis: 100%;
+  .image-card-media {
+    height: 176px;
+  }
+
+  .btn-add-images {
+    min-height: 42px;
   }
 
   .form-actions {

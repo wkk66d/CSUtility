@@ -22,7 +22,7 @@ npm --prefix tests install
 在仓库根目录执行：
 
 ```powershell
-# 静态站点验收（11 个用例，约 30–35 秒）
+# 静态站点验收（12 个用例，约 35–40 秒）
 node --test tests/ui/site.test.mjs
 
 # 后台验收（4 个用例，约 30–35 秒）
@@ -47,7 +47,7 @@ npm run test:ui
 
 ## 覆盖范围
 
-### `site.test.mjs`（静态站点，11 个用例）
+### `site.test.mjs`（静态站点，12 个用例）
 
 1. **文件夹树结构**：地图 / 阵营 / 道具名是带折叠箭头的可展开节点（`aria-expanded`、`aria-controls`、`data-kind`；地图用折页地图图标、阵营用 CT 蓝盾 / T 琥珀准星、道具名用文件夹图标），丢法是带文件图标的文件（`aria-current`）；旧的 `.nav-label/.nav-map/.nav-side/.nav-utility/.nav-throw` 扁平导航已不存在；只渲染可用阵营（Dust2 仅 T、Nuke/长地图仅 CT，无禁用按钮）；初始只展开当前路径（Mirage → CT → 道具名 → 丢法）；点折叠文件夹 → 展开中间层并选中其第一个丢法（右侧/hash 同步）；点已展开文件夹 → 只折叠、右侧/hash 不变且活动祖先标记保留；重新展开活动祖先 → 自动选中其第一个丢法；多点开的分支可同时保持展开；长名称在 260px 侧栏内换行；缺图回退。
 2. **键盘与焦点**：Enter/Space 展开/折叠/选文件；Tab 按可见行顺序移动（map → side → utility → file）；切换不重建 DOM（节点身份保持）、焦点不丢失；`aria-current` 仅一个；折叠后活动文件隐藏但保留 `aria-current`/祖先标记；点击文件夹行获得焦点。
@@ -59,20 +59,22 @@ npm run test:ui
 8. 深链：从真实树点击得到 hash；新标签页打开 + 刷新恢复，且**只展开活动路径**；`hashchange` 切换会展开目标路径并**保留已打开的其他分支**；不存在/过期/未知道具的 hash 回退到第一条并规范化 hash（仅展开第一条路径）。
 9. 空库：树只显示 `—` 占位（无任何 map/side/utility/file 行）、右侧 `暂无道具`、旧扁平导航不存在、无破版、后台入口本地可见、1440/390 截图。
 10. 移动端 390：树初始只展开活动路径；`.nav` 封顶 400px 且内部滚动；点最后一张地图时自动滚动只发生在 `.nav`（页面 `scrollY` 保持 0）；四层点击；长文本/长名称/特殊字符/竖图/缺图全部无横向溢出、可滚动阅读；16:9 框与文字在上布局保持。
-11. GitHub Pages 子路径模拟：用静态服务器把临时 `docs/` 挂在 `/CSUtility/`，并用 `--host-resolver-rules` 把 `wkk66d.github.io` 映射到本机（非 localhost 主机）——验证数据/图片/样式/脚本都从 `/CSUtility/` 相对路径加载、深链与刷新可用、缺图回退可用、**「道具池管理」入口在 GitHub Pages 主机上隐藏**。
+11. **多图画廊 + 灯箱画廊**（独立临时库，含 3 图 / 2 有效+1 缺图 / 全缺图 / `images: []` / 单图 / 旧版 `image` 夹具）：`.image-gallery[data-image-count][data-valid-count]`、`figure.image-card[data-image-index][data-image-state=loaded|failed|empty]` 纵向堆叠（gap 22px、每张 16:9、`contain` 不裁切）、顺序与自然尺寸（1200×800 / 900×900 / 500×1200…）；失败卡片保留为「图片暂缺」16:9 回退且按钮隐藏；2 有效 + 1 缺图 → 画廊只有 2 个有效条目、卡片 aria 用原始索引（第 3 张/共 3 张）；灯箱 `data-index/data-total` 与 `#lightbox-counter` 用有效索引（2 / 2、1 / 2，18px）；`#lightbox-prev`/`#lightbox-next` 与 `ArrowLeft/ArrowRight` 循环切换；`#lightbox-controls` 单图隐藏；从第 N 张打开、Esc/背景/× 关闭后焦点回到原卡片按钮；灯箱按自然比例；全部缺图 → 恰一张回退卡（failed）/ `images: []` → 一张空回退卡（empty），均不可开灯箱；旧版单图夹具仍走 1 张卡片、灯箱无导航。
+12. GitHub Pages 子路径模拟：用静态服务器把临时 `docs/` 挂在 `/CSUtility/`，并用 `--host-resolver-rules` 把 `wkk66d.github.io` 映射到本机（非 localhost 主机）——验证数据/图片/样式/脚本都从 `/CSUtility/` 相对路径加载、深链与刷新可用、缺图回退可用、**「道具池管理」入口在 GitHub Pages 主机上隐藏**。
 
 ### `admin.test.mjs`（管理后台）
 
-1. 1440：20 条夹具列表、7 个地图分组与 CT/T 计数、缩略图（19 张加载 + 缺图回退图标）、状态栏（分支/最近提交/线上站点链接）、新建表单默认态、双栏布局、无溢出、文字 ≥16px。
-2. 1440 全生命周期：真实表单创建（超长 Unicode 地图/道具/丢法 + 1000+ 字多段文本 + AVIF 上传与预览）→ 生成 Profile 并切到编辑态 → 站点显示（AVIF 640×400、`<script>` 字面显示）→ 修改四个关键词（含阵营 T→CT）与文字 → 替换图片（WebP，旧上传清理）→ 删除（取消/确认、上传清理、表单复位）→ 一键 Push（提交 + 推送裸远程、远端树与本地一致、状态已同步）→ 再次发布为 clean → 破坏 remote 触发发布失败弹窗（本地提交保留、错误详情、待推送计数）→ 恢复 remote 重试推送成功。
-3. 390：移动端列表与缩略图；真实表单创建（长文本 + 图片）、编辑文字、替换图片、删除弹窗不超视口、删除、一键 Push；全程无横向溢出、无小字。
-4. 空池：空状态、空表单校验、SVG/0 字节文件客户端拒绝、伪造 PNG 服务端 400 拒绝、从空池创建第一条、重复创建 409 冲突提示；覆盖 1440 与 390 空状态截图。
+1. 1440：20 条夹具列表、7 个地图分组与 CT/T 计数、缩略图取首图（19 张加载 + 缺图回退图标；旧单图无「N 张图」标记）、状态栏、新建多图管理器默认态（`0 / 12 张`、添加图片、卡片列表隐藏、提示文案）、无溢出、文字 ≥16px。
+2. 1440 全生命周期：真实多图管理器创建（dropzone 多选 AVIF+PNG、`继续添加` 第 3 张、移除中间待保存卡片 → 2 张；保存生成 Profile 并切编辑态：2 张「当前图片」卡片、列表首图缩略图 + `2 张图` 标记；站点显示 2 张堆叠卡片）→ 编辑四关键词（含阵营 T→CT）+文字（图片顺序不变、无上传增删）→ 替换（移除第 1 张当前图 + 新增 WebP → 保存后保留 PNG 在前、WebP 在后；旧 AVIF 上传清理、站点 2 卡）→ 删除（取消/确认；全部上传清理；表单复位 `0 / 12 张`）→ 一键 Push（远端数据 canonical、无 uploads 残留）→ clean 发布 → 破坏 remote 发布失败弹窗（本地提交保留）→ 重试成功；旧夹具单图编辑显示为 1 张 existing 卡片并保留 `images:[fixture]`。
+3. 390：移动端列表与缩略图；多选 2 张 → 移除 1 张 → 保存；编辑文字+阵营；移除当前图 + 新增 WebP；删除弹窗不超视口；删除；一键 Push；卡片不超视口、无横向溢出/小字。
+4. 空池：空状态；空表单校验（`请至少保留或添加 1 张图片作为示意图`）；SVG/0 字节客户端拒绝；伪造 PNG 卡片预览回退 + 服务端 400；拖拽（合成 DragEvent/DataTransfer）2 张 → 首条多图 Profile；重复创建 409（待保存卡片保留、不写上传）；覆盖 1440 与 390 空状态截图。
 
 ## 截图（`qa-artifacts/`，git-ignored）
 
 - `site-populated-1440.png`、`site-dust2-1440.png`、`site-missing-image-1440.png`、`site-long-names-1440.png`、`site-special-chars-1440.png`、`site-sidebar-bottom-1440.png`
 - 详情单列/16:9：`site-detail-layout-1440.png`、`site-detail-layout-image-1440.png`、`site-detail-image-1440.png`、`site-detail-wide-1440.png`、`site-detail-tall-1440.png`、`site-detail-fallback-1440.png`
 - 语义图标：`site-tree-icons-1440.png`
+- 多图/画廊：`site-gallery-three-1440.png`、`site-gallery-mixed-1440.png`、`site-gallery-all-missing-1440.png`、`site-gallery-empty-1440.png`、`site-lightbox-gallery-{1,2}-1440.png`、`admin-create-images-1440.png`、`admin-replace-images-1440.png`、`admin-empty-fake-card-1440.png`、`admin-empty-dragdrop-cards-1440.png`、`admin-mobile-create-images-390.png`
 - 文件夹树：`site-tree-collapsed-ancestor-1440.png`、`site-tree-collapsed-map-1440.png`、`site-tree-keyboard-1440.png`、`site-tree-*.png`
 - `site-viewport-{width}x{height}.png`（6 个视口）、`site-mobile-full-390.png`
 - `site-img-*.png`（宽/竖/方/透明/WebP/GIF/大图/缺图/长文本/特殊字符/空白/短文本/长名称）、`site-lightbox-*.png`
