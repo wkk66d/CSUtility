@@ -1,21 +1,5 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-31T16:47:22.545Z",
-  "items": [
-    {
-      "id": "e0fc55e4-837d-42d6-bd97-d7c9cd9c26af",
-      "map": "Mirage",
-      "side": "T",
-      "utility": "多图线上验证",
-      "throwName": "三图（竖/宽/方）",
-      "images": [
-        "assets/images/uploads/c435dc95-b807-4a22-85dd-fcea8ba2b968.png",
-        "assets/images/uploads/5b308d57-2135-4de5-82c3-a8f595ef2800.png",
-        "assets/images/uploads/b9da30c0-3541-4efb-b014-6315e487b392.jpg"
-      ],
-      "text": "第一段：验证线上多图能力：一个道具三张图片，图片按顺序纵向排列，默认 16:9 画框。\n特殊字符：& < > \" '，字面量 <script>alert('live-multi')</script>，Emoji：🔥🧪。\n\n第二段：点击任意图片打开灯箱，多图时可切换上一张 / 下一张并显示计数。\n\n第三段：结尾标记 LIVE-MULTI-END。",
-      "createdAt": "2026-12-31T16:47:22.545Z",
-      "updatedAt": "2026-12-31T16:47:22.545Z"
-    }
-  ]
+  "updatedAt": "2026-12-31T16:48:21.940Z",
+  "items": []
 }
